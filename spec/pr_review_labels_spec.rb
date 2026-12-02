@@ -11,6 +11,10 @@ require "tmpdir"
 # What one run of the script left behind.
 PrReviewLabelsRun = Struct.new(:out, :err, :code)
 
+# Every label the script knows, for a repository that already has them all.
+LABEL_NAMES = %w[review-in-progress review-approved review-passed review-ok-not-perfect review-rejected
+  review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this].freeze
+
 # `scripts/pr-review-labels` is a standalone executable, so it is tested the way
 # it is used: run as a process, against a fake `gh` first on PATH. The fake keeps
 # the repository's and the pull request's labels in a JSON file, applies the
@@ -24,6 +28,8 @@ RSpec.describe "scripts/pr-review-labels" do
   let(:repo_labels) { [] }
   let(:pr_labels) { [] }
   let(:gh_fails) { false }
+  let(:gh_garbage) { false }
+  let(:edits) { state["calls"].count { |c| c["args"].first(2) == %w[pr edit] } }
   let(:ruby) { RbConfig.ruby }
   let(:extra_env) { {} }
   let(:tmp) { Dir.mktmpdir("pr-review-labels") }
@@ -44,6 +50,10 @@ RSpec.describe "scripts/pr-review-labels" do
       if state["fail"]
         $stderr.puts "HTTP 401: Bad credentials"
         exit 1
+      end
+      if state["garbage"]
+        puts "<html>rate limited</html>"
+        exit 0
       end
       case ARGV.first(2)
       when %w[label list] then puts JSON.dump(state["repo"].map { |n| {"name" => n} })
@@ -66,7 +76,8 @@ RSpec.describe "scripts/pr-review-labels" do
     FileUtils.mkdir_p(File.join(tmp, "bin"))
     File.write(File.join(tmp, "bin", "gh"), fake_gh)
     File.chmod(0o755, File.join(tmp, "bin", "gh"))
-    File.write(state_path, JSON.dump("repo" => repo_labels, "pr" => pr_labels, "calls" => [], "fail" => gh_fails))
+    File.write(state_path, JSON.dump("repo" => repo_labels, "pr" => pr_labels, "calls" => [], "fail" => gh_fails,
+      "garbage" => gh_garbage))
   end
 
   after { FileUtils.rm_rf(tmp) }
@@ -140,6 +151,55 @@ RSpec.describe "scripts/pr-review-labels" do
     it { expect(labels_after).to contain_exactly("human-should-merge-this", "review-rejected") }
   end
 
+  # Another reviewer's block must survive a second review: the rule that a
+  # rejected pull request never merges depends on it.
+  context "when another review already rejected the pull request" do
+    let(:pr_labels) { ["review-rejected", "review-opsec-issue"] }
+    let(:repo_labels) { LABEL_NAMES }
+
+    before { result }
+
+    context "and a second review starts" do
+      let(:argv) { [url, "start"] }
+
+      its(:code) { is_expected.to eq(0) }
+      it("keeps the block beside it") { expect(labels_after).to contain_exactly("review-in-progress", "review-rejected", "review-opsec-issue") }
+    end
+
+    context "and the second review passes it" do
+      let(:argv) { [url, "verdict", "passed"] }
+
+      its(:code) { is_expected.to eq(3) }
+      its(:err) { is_expected.to include("review-rejected is on the pull request", "--clear-blocking") }
+      it("changes no label") { expect([edits, labels_after]).to eq([0, pr_labels]) }
+    end
+
+    context "and the security pass now finds nothing" do
+      let(:argv) { [url, "opsec", "ok"] }
+
+      its(:code) { is_expected.to eq(3) }
+      its(:err) { is_expected.to include("review-opsec-issue is on the pull request") }
+    end
+
+    context "and the reviewer who rejected it lifts the block with --clear-blocking" do
+      let(:argv) { ["--clear-blocking", url, "verdict", "passed"] }
+
+      its(:code) { is_expected.to eq(0) }
+      it { expect(labels_after).to contain_exactly("review-passed", "review-opsec-issue") }
+    end
+  end
+
+  context "when a rejection replaces the old do-not-merge label" do
+    let(:argv) { [url, "verdict", "rejected"] }
+    let(:pr_labels) { ["do not merge"] }
+    let(:repo_labels) { LABEL_NAMES }
+
+    before { result }
+
+    its(:code) { is_expected.to eq(0) }
+    it("needs no flag, since the pull request stays blocked") { expect(labels_after).to eq(["review-rejected"]) }
+  end
+
   context "with --dry-run" do
     let(:argv) { ["-n", url, "verdict", "rejected"] }
     let(:pr_labels) { ["review-in-progress"] }
@@ -183,11 +243,27 @@ RSpec.describe "scripts/pr-review-labels" do
     its(:err) { is_expected.to include("not a pull request URL", "Usage:") }
   end
 
+  context "with a pull request URL that has a tab or query after the number" do
+    let(:argv) { ["#{url}/files?w=1", "start"] }
+
+    its(:code) { is_expected.to eq(0) }
+  end
+
+  context "with junk run onto the pull request number" do
+    let(:argv) { ["#{url}junk", "start"] }
+
+    its(:code) { is_expected.to eq(2) }
+    its(:err) { is_expected.to include("not a pull request URL") }
+  end
+
   context "with an unknown verdict" do
     let(:argv) { [url, "verdict", "maybe"] }
 
+    before { result }
+
     its(:code) { is_expected.to eq(2) }
     its(:err) { is_expected.to include("unknown command: verdict maybe") }
+    it("fails before calling gh") { expect(state["calls"]).to be_empty }
   end
 
   context "with missing arguments" do
@@ -203,6 +279,22 @@ RSpec.describe "scripts/pr-review-labels" do
 
     its(:code) { is_expected.to eq(1) }
     its(:err) { is_expected.to include("gh pr view failed: HTTP 401: Bad credentials") }
+  end
+
+  context "when gh prints something that is not JSON" do
+    let(:argv) { [url, "start"] }
+    let(:gh_garbage) { true }
+
+    its(:code) { is_expected.to eq(1) }
+    its(:err) { is_expected.to start_with("pr-review-labels: gh printed something that is not JSON") }
+  end
+
+  context "when gh is not installed" do
+    let(:argv) { [url, "start"] }
+    let(:extra_env) { {"PATH" => File.join(tmp, "nowhere")} }
+
+    its(:code) { is_expected.to eq(1) }
+    its(:err) { is_expected.to include("gh is not on PATH") }
   end
 
   context "with a stale GH_TOKEN in the environment" do

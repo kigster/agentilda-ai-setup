@@ -9,16 +9,20 @@
 #   pr-review-labels <pr-url> risk low                  # or human
 #   pr-review-labels <pr-url> show                      # print the labels on the PR
 #   pr-review-labels -n <pr-url> verdict passed         # print the gh commands, change nothing
+#   pr-review-labels --clear-blocking <pr-url> verdict passed   # lift your own review-rejected
 #
 # Follows the review label rules in config/AGENTS.md: a review ends with
 # exactly one verdict label, plus at most one opsec and one risk label. Each
-# call adds the label it names and removes only the other labels of the same
-# group, so another reviewer's labels survive. A label the repository lacks is
+# call adds the label it names and removes the other labels of the same group,
+# except a blocking one (review-rejected, review-opsec-issue, do not merge),
+# which may be another reviewer's: start leaves it in place, and a verdict or
+# opsec call that would remove it refuses (exit 3) unless --clear-blocking says
+# the reviewer who put it there is lifting it. A label the repository lacks is
 # created first, with its colour and description.
 #
 # Installed into ~/.agents/bin by bin/install. Deliberately dependency-free and
 # written for any Ruby from 2.6 on, because macOS ships 2.6 as /usr/bin/ruby:
-# hence Struct, not Data, and case/when, not pattern matching.
+# hence Struct, not Data, and no pattern matching or endless methods.
 #
 # © 2026 Konstantin Gredeskoul
 
@@ -60,6 +64,10 @@ module PrReviewLabels
     risk: ["low-risk-ai-mergeable", "human-should-merge-this"].freeze
   }.freeze
 
+  # Labels that keep a pull request from merging. Removing one may undo another
+  # reviewer's verdict, so it never happens without --clear-blocking.
+  BLOCKING = ["review-rejected", "review-opsec-issue", "do not merge"].freeze
+
   # The label each command and value stands for.
   TARGETS = {
     ["start", nil] => "review-in-progress",
@@ -79,13 +87,16 @@ module PrReviewLabels
   # Raised when a gh command fails; the CLI prints gh's own error.
   class GhError < StandardError; end
 
+  # Raised when a call would remove a blocking label without --clear-blocking.
+  class Blocked < StandardError; end
+
   # A pull request named by its URL.
   PullRequest = Struct.new(:repo, :number, keyword_init: true) do
     # @param url [String] e.g. https://github.com/owner/repo/pull/12
     # @return [PullRequest]
     # @raise [UsageError] when the URL does not name a pull request
     def self.parse(url)
-      match = %r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)}.match(url.to_s)
+      match = %r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)(?:[/?#]\S*)?\z}.match(url.to_s)
       raise UsageError, "not a pull request URL: #{url}" unless match
 
       new(repo: match[1], number: match[2]).freeze
@@ -102,18 +113,32 @@ module PrReviewLabels
 
     # @param action [String] start, verdict, opsec or risk
     # @param value [String, nil] the verdict, opsec or risk value
+    # @return [String] the name of the label the command puts on
+    # @raise [UsageError] for an unknown action or value
+    def target(action, value)
+      TARGETS.fetch([action, value]) { raise UsageError, "unknown command: #{[action, value].compact.join(" ")}" }
+    end
+
+    # @param action [String] start, verdict, opsec or risk
+    # @param value [String, nil] the verdict, opsec or risk value
     # @param on_pr [Array<String>] labels already on the pull request
     # @param in_repo [Array<String>] labels the repository has
+    # @param clear_blocking [Boolean] whether a blocking label may be removed
     # @return [Plan]
     # @raise [UsageError] for an unknown action or value
-    def plan(action, value, on_pr:, in_repo:)
-      name = TARGETS.fetch([action, value]) { raise UsageError, "unknown command: #{[action, value].compact.join(" ")}" }
+    # @raise [Blocked] when a blocking label would go without clear_blocking
+    def plan(action, value, on_pr:, in_repo:, clear_blocking: false)
+      name = target(action, value)
       group = GROUPS.values.find { |members| members.include?(name) }
-      Plan.new(
-        add: LABELS.fetch(name),
-        create: !in_repo.include?(name),
-        remove: (group - [name]) & on_pr
-      ).freeze
+      remove = (group - [name]) & on_pr
+      blocking = remove & BLOCKING
+      if action == "start"
+        remove -= blocking
+      elsif !blocking.empty? && !clear_blocking && !BLOCKING.include?(name) # a blocking label for a blocking one keeps the block
+        raise Blocked, "#{blocking.join(", ")} is on the pull request and may be another reviewer's. " \
+          "Only the reviewer who put it there lifts it, once the fix is in: rerun with --clear-blocking."
+      end
+      Plan.new(add: LABELS.fetch(name), create: !in_repo.include?(name), remove: remove).freeze
     end
   end
 
@@ -131,12 +156,12 @@ module PrReviewLabels
 
     # @return [Array<String>] names of the labels the repository has
     def repo_labels
-      JSON.parse(read("label", "list", "--repo", pull.repo, "--limit", "1000", "--json", "name")).map { |l| l["name"] }
+      parse(read("label", "list", "--repo", pull.repo, "--limit", "1000", "--json", "name")).map { |l| l["name"] }
     end
 
     # @return [Array<String>] names of the labels on the pull request
     def pr_labels
-      JSON.parse(read("pr", "view", pull.number, "--repo", pull.repo, "--json", "labels"))["labels"].map { |l| l["name"] }
+      parse(read("pr", "view", pull.number, "--repo", pull.repo, "--json", "labels"))["labels"].map { |l| l["name"] }
     end
 
     # @param label [Label]
@@ -185,18 +210,33 @@ module PrReviewLabels
       raise GhError, "gh #{args.first(2).join(" ")} failed: #{stderr.strip}" unless status.success?
 
       stdout
+    rescue Errno::ENOENT
+      raise GhError, "gh is not on PATH: install it from https://cli.github.com"
+    end
+
+    # @param json [String] what gh printed
+    # @return [Object] the parsed document
+    # @raise [GhError] when gh printed something that is not JSON
+    def parse(json)
+      JSON.parse(json)
+    rescue JSON::ParserError => e
+      raise GhError, "gh printed something that is not JSON: #{e.message[0, 120]}"
     end
   end
 
   # The command line: parses arguments, applies the plan, prints the result.
   class CLI
-    # Exit codes: 0 done, 1 gh failed, 2 bad arguments.
+    # Exit codes: 0 done, 1 gh failed, 2 bad arguments, 3 a blocking label is in the way.
     USAGE = <<~USAGE
       Usage: pr-review-labels [-n] <pr-url> start
-             pr-review-labels [-n] <pr-url> verdict approved|passed|ok-not-perfect|rejected
-             pr-review-labels [-n] <pr-url> opsec ok|issue
+             pr-review-labels [-n] [--clear-blocking] <pr-url> verdict approved|passed|ok-not-perfect|rejected
+             pr-review-labels [-n] [--clear-blocking] <pr-url> opsec ok|issue
              pr-review-labels [-n] <pr-url> risk low|human
              pr-review-labels <pr-url> show
+
+        -n, --dry-run       print the gh commands that would change labels, change nothing
+        --clear-blocking    let a verdict or opsec call remove review-rejected, review-opsec-issue
+                            or do not merge: only for the reviewer who put it there, once fixed
     USAGE
 
     # @param argv [Array<String>]
@@ -224,8 +264,11 @@ module PrReviewLabels
       raise UsageError, "missing arguments" if url.nil? || action.nil?
       raise UsageError, "unexpected arguments: #{extra.join(" ")}" unless extra.empty?
 
-      github = GitHub.new(PullRequest.parse(url), dry_run: options[:dry_run], out: out)
-      (action == "show" && value.nil?) ? show(github) : apply(github, action, value, options[:dry_run])
+      pull = PullRequest.parse(url)
+      show = action == "show" && value.nil?
+      Rules.target(action, value) unless show # bad arguments fail before any gh call
+      github = GitHub.new(pull, dry_run: options[:dry_run], out: out)
+      show ? show(github) : apply(github, action, value, options)
       0
     rescue UsageError, OptionParser::ParseError => e
       err.puts("pr-review-labels: #{e.message}", "", USAGE)
@@ -233,6 +276,9 @@ module PrReviewLabels
     rescue GhError => e
       err.puts("pr-review-labels: #{e.message}")
       1
+    rescue Blocked => e
+      err.puts("pr-review-labels: #{e.message}")
+      3
     end
 
     private
@@ -246,11 +292,12 @@ module PrReviewLabels
     # Takes the options out of argv, leaving the positional arguments.
     #
     # @param argv [Array<String>]
-    # @return [Hash{Symbol => Boolean}] :dry_run and :help
+    # @return [Hash{Symbol => Boolean}] :dry_run, :clear_blocking and :help
     def parse_options(argv)
-      options = {dry_run: false, help: false}
+      options = {dry_run: false, clear_blocking: false, help: false}
       OptionParser.new do |o|
         o.on("-n", "--dry-run") { options[:dry_run] = true }
+        o.on("--clear-blocking") { options[:clear_blocking] = true }
         o.on("-h", "--help") { options[:help] = true }
       end.parse!(argv)
       options
@@ -261,12 +308,14 @@ module PrReviewLabels
       out.puts(github.pr_labels)
     end
 
+    # @param options [Hash{Symbol => Boolean}] from parse_options
     # @return [void]
-    def apply(github, action, value, dry_run)
-      plan = Rules.plan(action, value, on_pr: github.pr_labels, in_repo: github.repo_labels)
+    def apply(github, action, value, options)
+      plan = Rules.plan(action, value, on_pr: github.pr_labels, in_repo: github.repo_labels,
+        clear_blocking: options[:clear_blocking])
       github.create_label(plan.add) if plan.create
       github.edit_labels(add: plan.add.name, remove: plan.remove)
-      out.puts(github.pr_labels.join(", ")) unless dry_run
+      out.puts(github.pr_labels.join(", ")) unless options[:dry_run]
     end
   end
 end
