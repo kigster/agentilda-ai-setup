@@ -203,26 +203,47 @@ gh label create "conflicts-resolved" --color 008B75   # if missing
 
 When asked to review a pull request, leave comments in the **emoji review** style: the first character of every comment is an emoji that says how much it matters.
 
-| Emoji | Meaning |
-| --- | --- |
-| 💩 | A serious bug that needs attention before merge. |
-| 🙁 | Not ideal, or there is a better way, but not a big deal. |
-| 👍 | Something great: a good piece of code or a clever solution. |
+| Emoji | Meaning | Blocks merge |
+| --- | --- | --- |
+| 🔴 | A bug: wrong behaviour, a crash, a failing or missing test for changed code. | yes |
+| 🛑 | A hazard: a security hole, data loss, a breaking change nobody asked for. | yes |
+| 🚫 | The approach is wrong and the change needs a complete rewrite. | yes |
+| 🤔 | Could be better: a clearer name, a simpler way, a missing edge case that is not a bug. | no |
+| 👍 | Something great: a good piece of code or a clever solution. | no |
 
 - Put the emoji first, with nothing before it, in inline comments and in each line of the review summary.
 - Praise only code that earns it. Do not invent 👍 comments to balance the tone.
 - Post it as one review of type `COMMENT`, never approve or request changes unless asked.
 
-End every emoji review with a verdict: your judgment, as the reviewer, of whether the PR is ready to merge. Post it as a top-level PR comment (the conversation box under the merge button), starting with the emoji.
+End every emoji review with a verdict: your judgment, as the reviewer, of whether the PR is ready to merge. Post it as a top-level PR comment (the conversation box under the merge button) that starts with ✅✅✅✅✅ when nothing blocks, or ❌❌❌❌❌ while any 🔴, 🛑 or 🚫 is open, followed by one line of why and, when not ready, the blocking items.
 
-| Verdict | Comment starts with | Label |
+#### Review labels
+
+Each review ends with exactly one verdict label, and the label follows the result. Put the labels on with `~/.agents/bin/pr-review-labels`, which creates any the repository lacks, adds and removes only its own, and never touches another reviewer's:
+
+```bash
+pr-review-labels <pr-url> start                    # review-in-progress, while the review runs
+pr-review-labels <pr-url> verdict approved         # or passed, ok-not-perfect, rejected
+pr-review-labels <pr-url> opsec ok                 # or issue, from the security pass
+pr-review-labels <pr-url> risk low                 # or human, from the risk call
+pr-review-labels -n <pr-url> verdict passed        # print the gh commands, change nothing
+```
+
+| Label | When it goes on | Colour |
 | --- | --- | --- |
-| Ready to merge | ✅✅✅✅✅ | `ready for merge` (green) |
-| Needs changes, or dangerous to merge | ❌❌❌❌❌ | `do not merge` (red) |
+| `review-in-progress` | A review has started and has not reached a verdict; the verdict replaces it | `#FFBE20` |
+| `review-approved` | Nothing blocks, quality is high and CI is green: nothing to fix | `#0e8a16` |
+| `review-passed` | Nothing blocks, but the PR could be better (it has 🤔 points) | `#E8E890` |
+| `review-ok-not-perfect` | On openlanes, instead of `review-passed`, when there are more than five 🤔 points | `#E8E890` |
+| `review-rejected` | Any 🔴, 🛑 or 🚫 is still open | `#b60205` |
+| `review-opsec-ok` | The security pass found no exploitable hole or leaked secret | `#0e8a16` |
+| `review-opsec-issue` | The security pass found a hole or a secret that must be fixed | `#FF9050` |
+| `low-risk-ai-mergeable` | Merging is very unlikely to break production | `#c2e0c6` |
+| `human-should-merge-this` | High blast radius, so a human should merge it | `#c2e0c6` |
 
-Follow the five emoji with one line of why and, when not ready, the blocking items. Any unresolved 💩 comment means the verdict is ❌❌❌❌❌.
-
-Labels: apply the one that matches the verdict and remove the other. If the label does not exist in the repo, create it (`gh label create "do not merge" --color d73a4a`, `gh label create "ready for merge" --color 0e8a16`). Update the verdict and the label when the author pushes fixes and you re-review.
+- A PR with `review-rejected` or `review-opsec-issue` never merges, whatever its risk label says.
+- When a label tool replaces the whole set, read the current labels first and write back the full set. Never remove another reviewer's labels.
+- On a re-review, the reviewer who rejected the PR replaces `review-rejected` with the new verdict once the fix is in.
 
 ## **Tools**
 
