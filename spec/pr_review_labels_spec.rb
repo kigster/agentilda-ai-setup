@@ -306,6 +306,26 @@ RSpec.describe "scripts/pr-review-labels" do
     it("never hands it to gh") { expect(state["calls"].map { |c| c["gh_token"] }.uniq).to eq([false]) }
   end
 
+  {
+    %w[start] => "review-in-progress",
+    %w[verdict approved] => "review-approved",
+    %w[verdict passed] => "review-passed",
+    %w[verdict ok-not-perfect] => "review-ok-not-perfect",
+    %w[verdict rejected] => "review-rejected",
+    %w[opsec ok] => "review-opsec-ok",
+    %w[opsec issue] => "review-opsec-issue",
+    %w[risk low] => "low-risk-ai-mergeable",
+    %w[risk human] => "human-should-merge-this"
+  }.each do |command, label|
+    context "with #{command.join(" ")} on an unlabelled pull request" do
+      let(:argv) { [url, *command] }
+
+      before { result }
+
+      it("puts on #{label}") { expect([result.code, labels_after]).to eq([0, [label]]) }
+    end
+  end
+
   context "on macOS's system Ruby", if: File.executable?("/usr/bin/ruby") do
     let(:argv) { [url, "verdict", "approved"] }
     let(:ruby) { "/usr/bin/ruby" }
