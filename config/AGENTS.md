@@ -191,10 +191,10 @@ gh api repos/{owner}/{repo}/pulls/<n>/comments   # inline review comments
 gh pr view <n> --comments                        # review summaries and conversation
 ```
 
-Once every comment on a pull request is answered and the fixes are pushed, relabel it: remove `review-rejected` and add `review-addressed`. Once the conflicts on a pull request are resolved and pushed, add `conflicts-resolved`. Create a label the repo lacks:
+Once every comment on a pull request is answered and the fixes are pushed, add `review-addressed` and leave `review-rejected` where it is: only the reviewer who rejected the PR lifts it, on a re-review. Once the conflicts on a pull request are resolved and pushed, add `conflicts-resolved`. Create a label the repo lacks:
 
 ```bash
-gh pr edit <n> --remove-label "review-rejected" --add-label "review-addressed"
+gh pr edit <n> --add-label "review-addressed"
 gh label create "review-addressed" --color A2FF02     # if missing
 gh label create "conflicts-resolved" --color 008B75   # if missing
 ```
@@ -219,7 +219,7 @@ End every emoji review with a verdict: your judgment, as the reviewer, of whethe
 
 #### Review labels
 
-Each review ends with exactly one verdict label, and the label follows the result. Put the labels on with `~/.agents/bin/pr-review-labels`, which creates any the repository lacks, adds and removes only its own, and never touches another reviewer's:
+Each review ends with exactly one verdict label, and the label follows the result. Put the labels on with `~/.agents/bin/pr-review-labels`, which creates any the repository lacks and never removes another reviewer's block:
 
 ```bash
 pr-review-labels <pr-url> start                    # review-in-progress, while the review runs
@@ -227,6 +227,7 @@ pr-review-labels <pr-url> verdict approved         # or passed, ok-not-perfect, 
 pr-review-labels <pr-url> opsec ok                 # or issue, from the security pass
 pr-review-labels <pr-url> risk low                 # or human, from the risk call
 pr-review-labels -n <pr-url> verdict passed        # print the gh commands, change nothing
+pr-review-labels --clear-blocking <pr-url> verdict passed   # lift your own review-rejected after the fix
 ```
 
 | Label | When it goes on | Colour |
@@ -243,7 +244,7 @@ pr-review-labels -n <pr-url> verdict passed        # print the gh commands, chan
 
 - A PR with `review-rejected` or `review-opsec-issue` never merges, whatever its risk label says.
 - When a label tool replaces the whole set, read the current labels first and write back the full set. Never remove another reviewer's labels.
-- On a re-review, the reviewer who rejected the PR replaces `review-rejected` with the new verdict once the fix is in.
+- On a re-review, the reviewer who rejected the PR replaces `review-rejected` with the new verdict once the fix is in, passing `--clear-blocking`. Without it the script refuses (exit 3) to remove `review-rejected`, `review-opsec-issue` or `do not merge`, and `start` adds `review-in-progress` beside them, so a second reviewer can never lift someone else's block.
 
 ## **Tools**
 
