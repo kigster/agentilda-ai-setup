@@ -31,6 +31,10 @@ RSpec.describe "bin/install" do
     write(root, "workflow/agents/yoda-writer.md", "# a specialist\n")
     write(root, "context/about.md", "# reference\n")
     write(root, "src/skills/create-plan/SKILL.md", "---\nname: create-plan\n---\n")
+    # bin/ holds a link to the script, as the real checkout does.
+    write(root, "scripts/pr-review-labels", "#!/usr/bin/env ruby\n")
+    FileUtils.chmod(0o755, File.join(root, "scripts", "pr-review-labels"))
+    FileUtils.ln_sf("../scripts/pr-review-labels", File.join(root, "bin", "pr-review-labels"))
     root
   end
 
@@ -95,6 +99,17 @@ RSpec.describe "bin/install" do
         expect(File.file?(File.join(agents_dir, "agents", "yoda-writer.md"))).to be(true)
         expect(File.file?(File.join(agents_dir, "context", "about.md"))).to be(true)
         expect(File.file?(File.join(agents_dir, "bin", "setup"))).to be(true)
+      end
+    end
+
+    it "puts scripts/pr-review-labels on PATH as a real file, still executable" do
+      install
+      installed = File.join(agents_dir, "bin", "pr-review-labels")
+
+      aggregate_failures do
+        expect(File.symlink?(installed)).to be(false)
+        expect(File.read(installed)).to eq("#!/usr/bin/env ruby\n")
+        expect(File.executable?(installed)).to be(true)
       end
     end
 
