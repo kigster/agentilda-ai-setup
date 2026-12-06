@@ -166,6 +166,13 @@ while IFS= read -r rel; do
     # -p keeps the mode. A credential key is 0600 in the source and copying it
     # to a group-readable 0644 would be a quiet downgrade of its permissions.
     cp -p "$src" "$dst"
+    # -p also keeps the source's timestamp, so a copied .env is older than the
+    # .env.encrypted git just checked out. A direnv .envrc that decrypts when
+    # .env is the older of the two would then call sopsy and ask for a
+    # fingerprint. Stamp the copy now so it reads as fresh.
+    if [[ "$(basename "$dst")" == .env* && -e "$(dirname "$dst")/.env.encrypted" ]]; then
+      touch "$dst"
+    fi
   fi
 
   copied=$((copied + 1))
