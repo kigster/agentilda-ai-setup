@@ -20,6 +20,8 @@ Decisions: [decisions-on-agent-sync-gem.md](../decisions/decisions-on-agent-sync
 - [ ] Move everything installed (skills, plugins, commands, agents, context, config) into `resources/`, shipped in the gem; working tree under `~/.local/share/agent-sync`; `--root` / `$AGENT_SYNC_ROOT`
 - [ ] In-process Aruba through the Launcher (injected streams, `kernel.exit`), and the existing process-spawning specs moved onto it so the suite runs fast; remove `exe/install-sources`, `exe/agent-sync-config`
 
+- [ ] Apply the code conventions in the decisions doc: `Data.define` for `Source`/`Tool`, YARD, rspec-its specs, SimpleCov floor of 95%
+
 ## PR3: vendoring
 
 - [ ] `rake vendor:archive` → `vendor/deps.zstd` (git-ignored), `rake build` depends on it

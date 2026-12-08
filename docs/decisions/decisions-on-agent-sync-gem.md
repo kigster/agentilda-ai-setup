@@ -27,9 +27,20 @@
 - `bin/install` and `bin/setup` are ported to Ruby inside the gem.
 - `pr-review-labels`, `setup-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays stdlib-only and runs on Ruby 2.6.
 
+## Code conventions (`ruby-conventions` skill)
+
+- Value objects are `Data.define`; `Struct` only in `exe/pr-review-labels`, which must run on Ruby 2.6.
+- State through accessors (private when internal); `@ivar` assigned only in `initialize`.
+- YARD on every new module, class, method and attribute; `bundle exec yard stats --list-undoc` must not drop.
+- dry-rb first: dry-monads for results, dry-types/dry-schema for the configuration, dry-cli with one abstract base command holding the shared I/O helpers (results to STDOUT; `info` boxes, `warn`, `error` to STDERR).
+- Concurrency through concurrent-ruby; concurrent work displayed with spinners (`ui.multi_spinner`).
+- Specs use `let`/`let!`, never locals, and one-line `it { is_expected... }` and `its(...)` from rspec-its.
+- SimpleCov with `minimum_coverage 95`, enforced once specs run in-process (PR2).
+- `CHANGELOG.md` is generated with github_changelog_generator.
+
 ## Tooling
 
-- `bundle exec rspec` and `bundle exec rubocop` both run from the root.
+- `bundle exec rspec` and `bundle exec rubocop` both run from the root. The Rakefile is the `ruby-conventions` default plus `desc` lines that rubocop-rake requires.
 - RuboCop uses the skill template: relaxed.ruby.style, `rubocop-rake`, `rubocop-rspec`, new cops on, and a generated `.rubocop_todo.yml` for what autocorrect cannot fix. `standard` is removed.
 
 ## Delivery

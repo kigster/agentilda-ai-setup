@@ -10,17 +10,16 @@ def shell(*args)
   system(args.join(" "))
 end
 
-desc "Clean all temporary files"
+desc "Remove pkg/, tmp/, coverage/ and doc/"
 task :clean do
-  shell("rm -rf pkg/ tmp/ coverage/ doc/ .yardoc/")
+  shell("rm -rf pkg/ tmp/ coverage/ doc/ ")
 end
 
-desc "Build the gem locally into pkg/"
 task gem: [:build] do
   shell("gem install pkg/*")
 end
 
-desc "Set permissions on all files so that users can read them"
+desc "Make every file group- and world-readable before packaging"
 task permissions: [:clean] do
   # One traversal replaces a six-level glob chain that printed "No such file
   # or directory" for every level this project does not have, skipped dotfiles
@@ -29,21 +28,12 @@ task permissions: [:clean] do
   shell("find . -path ./.git -prune -o -type d -exec chmod o+rx,g+rx {} + -o -type f -exec chmod o+r,g+r {} +")
 end
 
-desc "Build the gem and set the permissions"
 task build: :permissions
 
-# Files, title and markup come from .yardopts, so `yard doc`, `yard server`
-# and this task all build the same site. The output, doc/, is git-ignored.
-YARD::Rake::YardocTask.new(:yard)
-
-desc "Generate the YARD documentation into doc/ and open doc/index.html"
-task doc: :yard do
-  index = File.expand_path("doc/index.html", __dir__)
-  opener = RUBY_PLATFORM.include?("darwin") ? "open" : "xdg-open"
-
-  # An open that fails, on a headless box or in CI, is not a failed build:
-  # the docs are on disk either way.
-  system(opener, index) || warn("Documentation written to #{index}")
+YARD::Rake::YardocTask.new(:doc) do |t|
+  t.files = %w[lib/**/*.rb exe/*.rb - README.md LICENSE.txt CHANGELOG.md]
+  t.options.unshift("--title", '"agent-sync — keep a machine\'s coding agents, skills and plugins in sync."')
+  t.after = -> { exec("open doc/index.html") } if RUBY_PLATFORM =~ /darwin/
 end
 
 RSpec::Core::RakeTask.new(:spec)
