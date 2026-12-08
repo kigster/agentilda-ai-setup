@@ -2,15 +2,15 @@
 description: "Run specialist agents over the plans until nothing changes"
 argument-hint: "[--agent NAME] [--plan NNN,...] [--rounds N] [-j N] [--isolation worktree|shared] [--dont-push-anything] [--log PATH]"
 allowed-tools:
-  - Bash(agentilda:*)
+  - Bash(openlanes:*)
 ---
 
 # Run the specialist agents
 
 ```bash
 export LANG="${LANG:-en_US.UTF-8}" LC_ALL="${LC_ALL:-en_US.UTF-8}"
-command -v agentilda >/dev/null || export PATH="$HOME/.rbenv/shims:$HOME/.agents/scripts:$PATH"
-agentilda run $ARGUMENTS
+command -v openlanes >/dev/null || export PATH="$HOME/.rbenv/shims:$HOME/.agents/scripts:$PATH"
+openlanes run $ARGUMENTS
 ```
 
 **Do not run this without confirming scope first.** It loops specialist agents over every eligible plan until a round changes nothing, defaulting to `worktree` isolation, a ceiling of 10 rounds, and `--commit` off.

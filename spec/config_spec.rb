@@ -10,7 +10,7 @@ require "yaml"
 # stubbed on PATH, so no run here ever shows a Finder window.
 RSpec.describe "bin/config" do
   let(:script) { File.expand_path("../bin/config", __dir__) }
-  let(:target) { File.join(home, ".local", "config", "agentilda-configuration.yml") }
+  let(:target) { File.join(home, ".local", "config", "openlanes-configuration.yml") }
   let(:valid) { YAML.dump("sources" => []) }
 
   around do |example|
@@ -70,7 +70,7 @@ RSpec.describe "bin/config" do
     File.write(path, text)
   end
 
-  it "does nothing when ~/.local/config/agentilda-configuration.yml exists" do
+  it "does nothing when ~/.local/config/openlanes-configuration.yml exists" do
     write(target, valid)
     output, status = run_config
     aggregate_failures do
@@ -79,8 +79,8 @@ RSpec.describe "bin/config" do
     end
   end
 
-  it "does nothing when ~/.agentilda-configuration.yml exists" do
-    write(File.join(home, ".agentilda-configuration.yml"), valid)
+  it "does nothing when ~/.openlanes-configuration.yml exists" do
+    write(File.join(home, ".openlanes-configuration.yml"), valid)
     _output, status = run_config
     aggregate_failures do
       expect(status).to be_success
@@ -94,7 +94,7 @@ RSpec.describe "bin/config" do
     aggregate_failures do
       expect(status).to be_success
       expect(File.read(target)).to eq("# example\n")
-      expect(output).to include("has moved to ~/.local/config/agentilda-configuration.yml")
+      expect(output).to include("has moved to ~/.local/config/openlanes-configuration.yml")
       expect(output).to include("Please edit the file")
       expect(output).to include("no terminal, so no editor")
     end

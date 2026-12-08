@@ -15,7 +15,7 @@ allowed-tools: [
 
 > [!NOTE]
 >
-> This skill is part of the **Spec → Plan → Build** workflow provided by the Ruby Gem `agentilda` (or `tilda` for short). It is used to print the status of all folders under `.plans` and their corresponding PRs.
+> This skill is part of the **Spec → Plan → Build** workflow provided by the Ruby Gem `openlanes` (or `tilda` for short). It is used to print the status of all folders under `.plans` and their corresponding PRs.
 
 ## When to use
 

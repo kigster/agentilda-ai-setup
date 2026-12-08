@@ -164,7 +164,7 @@ executables:
     installer: npx skills add typesafe-ai/skills --skill typesafe-ai
 
   - name: ruby-gems
-    installer: gem install agentilda agent-lock -N
+    installer: gem install openlanes agent-lock -N
 
   - name: ruby-skills
     installer: alock skill install --into ./skills
@@ -176,9 +176,9 @@ sources:
     adopt: [plugins]
     agents: [claude]
 
-      #  - name: agentilda-ai-skills
+      #  - name: openlanes-ai-skills
       #    type: skills
-      #    repo: git@github.com:kigster/agentilda-ai-setup.git
+      #    repo: git@github.com:kigster/agent-sync.git
       #    path: src/skills
 
   - name: mattpocock

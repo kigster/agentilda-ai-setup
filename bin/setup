@@ -57,7 +57,7 @@ REPO_ROOT="${AGENTS_DIR:-$HOME/.agents}"
 # The same tree with every symlink on the way resolved. On a machine still
 # set up the old way ~/.agents is itself a link to a checkout, so a link
 # written as ../../.agents/skills/foo and one written as
-# ../../github/you/agentilda/skills/foo name the same directory, and only the
+# ../../github/you/openlanes/skills/foo name the same directory, and only the
 # physical path says so.
 REPO_REAL="$(cd "$REPO_ROOT" 2>/dev/null && pwd -P || printf '%s' "$REPO_ROOT")"
 AGENTS_MD="$REPO_ROOT/config/AGENTS.md"
@@ -125,9 +125,9 @@ done
 
 install_required_gems() {
   if [[ ${DRY_RUN} -eq 1 ]]; then
-    echo "[dry-run] installing ruby gem agentilda and agent-lock..."
+    echo "[dry-run] installing ruby gem openlanes and agent-lock..."
   else
-    gem install agentilda -N  || true
+    gem install openlanes -N  || true
     gem install agent-lock -N || true
   fi
 }

@@ -5,7 +5,7 @@ executors:
   ruby:
     docker:
       - image: cimg/ruby:4.0.6
-    working_directory: ~/agentilda
+    working_directory: ~/openlanes
 
 commands:
   install_packages:
@@ -67,7 +67,7 @@ jobs:
     resource_class: medium
     docker:
       - image: cimg/ruby:4.0.6
-    working_directory: ~/agentilda
+    working_directory: ~/openlanes
     steps:
       - checkout
       - install_packages

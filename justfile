@@ -1,7 +1,7 @@
 # Tell 'just' to run bash so recipes can use bashisms and `set -euo pipefail`.
 set shell := ["bash", "-c"]
 
-repo    := 'git@github.com:kigster/agentilda-ai-setup'
+repo    := 'git@github.com:kigster/agent-sync'
 version := `cat VERSION | tr -d '\n'`
 
 # The `-` matters: `rbenv init bash` prints human instructions ("skipping
@@ -10,7 +10,7 @@ version := `cat VERSION | tr -d '\n'`
 # the shell code that is meant to be eval'd.
 rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 
-# The agentilda gem used to live in workflow/ and now comes from rubygems, so
+# The openlanes gem used to live in workflow/ and now comes from rubygems, so
 # what is left here, scripts/ and spec/, is linted and tested from the root
 # against the one Gemfile. CircleCI runs the same two commands.
 #
@@ -19,8 +19,8 @@ rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 bundle := rbenv + 'BUNDLE_GEMFILE=Gemfile bundle exec '
 
 # The installed gem, not a checkout. bin/setup puts it there with
-# `gem install agentilda`, and `just install-gems` does the same by hand.
-tilda := rbenv + 'agentilda'
+# `gem install openlanes`, and `just install-gems` does the same by hand.
+tilda := rbenv + 'openlanes'
 
 [no-exit-message]
 recipes:
@@ -51,7 +51,7 @@ install *args:
 
 # Install gems this repo depends on
 install-gems:
-    {{ rbenv }} gem install agentilda agent-lock -N
+    {{ rbenv }} gem install openlanes agent-lock -N
 
 # Install gem dependencies only
 bundle:
@@ -106,7 +106,7 @@ clean:
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
 
-# ---------------------------------------------------------------- agentilda
+# ---------------------------------------------------------------- openlanes
 
 # Create the next numbered plan folder: `just spec-create tax rule dsl`
 spec-create *words:
@@ -152,11 +152,11 @@ linear-import prefix *args:
 linear-json prefix *args:
     {{ tilda }} linear import --prefix {{ prefix }} --format json {{ args }}
 
-# Regenerate context/feature-building/agentilda.md from the state machine
+# Regenerate context/feature-building/openlanes.md from the state machine
 docs:
     mkdir -p context/feature-building
-    {{ tilda }} docs --output context/feature-building/agentilda.md
-    mdformat --wrap no context/feature-building/agentilda.md
+    {{ tilda }} docs --output context/feature-building/openlanes.md
+    mdformat --wrap no context/feature-building/openlanes.md
 
 # Tag v{{ version }}, publish the GH release, & refresh the Homebrew tap.
 release:

@@ -1,8 +1,8 @@
 # agent-sync (v2.0.0)
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/kigster/agentilda/tree/main.svg?style=svg&circle-token=CCIPRJ_DrNBun6pLLc988EVbduHJm_9ec6ada64b6bd9406d19ca4e1aa56a249c20087d)](https://dl.circleci.com/status-badge/redirect/gh/kigster/agentilda/tree/main)
+[![CircleCI](https://dl.circleci.com/status-badge/img/gh/kigster/openlanes/tree/main.svg?style=svg&circle-token=CCIPRJ_DrNBun6pLLc988EVbduHJm_9ec6ada64b6bd9406d19ca4e1aa56a249c20087d)](https://dl.circleci.com/status-badge/redirect/gh/kigster/openlanes/tree/main)
 
-<img width="100%" src="docs/logo/agentilda-logo-medium.avif"/>
+<img width="100%" src="docs/logo/openlanes-logo-medium.avif"/>
 
 #### What is this?
 
@@ -10,11 +10,11 @@ This repo is a collection of installers (BASH and Ruby) which ensure a consisten
 
 Here is a screenshot of agents working on two plans at the same time, but on two different phases of the process:
 
-![workflow](docs/img/agentilda-two-plan-work.png)
+![workflow](docs/img/openlanes-two-plan-work.png)
 
 > [!NOTE]
-> 1. **[`agentilda`](https://github.com/kigster/agentilda)** is the Ruby Gem, which is a CLI tool that creates and manages the `.plans` folder, and comes with eight or so specialized agents that take a spec.md file and work through it until it's a set of PRs open, reviewed, and passing on your CI. It does not automatically merge anything.
-> 1. **[`agentilda-ai-setup`](https://kigster/agentilda-ai-setup)** is the GitHub repo that's a mixture of BASH and Ruby installers. It's comes with the **[`configuration.yml`](https://github.com/kigster/agentilda-ai-setup/blob/main/configuration.example.yml)** file, which lists the installation commands for the coding agents you'd like to install locally, any other executables you might want (for instance, it installs `bt` — braintrust's CLI utility), and then you can list any number of Github Repos and use them to install skills, plugins, commands from them, specifying exactly which you want to install and which you want to exclude. Moreover you can specify a sub-directory of a github repo to install from.
+> 1. **[`openlanes`](https://github.com/kigster/openlanes)** is the Ruby Gem, which is a CLI tool that creates and manages the `.plans` folder, and comes with eight or so specialized agents that take a spec.md file and work through it until it's a set of PRs open, reviewed, and passing on your CI. It does not automatically merge anything.
+> 1. **[`agent-sync`](https://kigster/agent-sync)** is the GitHub repo that's a mixture of BASH and Ruby installers. It's comes with the **[`configuration.yml`](https://github.com/kigster/agent-sync/blob/main/configuration.example.yml)** file, which lists the installation commands for the coding agents you'd like to install locally, any other executables you might want (for instance, it installs `bt` — braintrust's CLI utility), and then you can list any number of Github Repos and use them to install skills, plugins, commands from them, specifying exactly which you want to install and which you want to exclude. Moreover you can specify a sub-directory of a github repo to install from.
 > 1. The final piece of the puzzle is the locking gem **[`agent-lock`](https://github.com/kigster/agent-lock)**. This flexible gem comes with the executable `alock` and a skill teaching agents how to use it. Using `alock` agents can work in parallel in the same worktree but on different files, sub-folders, and so on. The gem uses locally running Redis as the default backend, and if that's not available, it uses the file system. The choice of the backend happens once and is saved in the git-ignored file in your local working repo.
 >
 > Together, the three repos, after installation provide you with the consistent way to replicate your `~/.agents` and `~/.claude` folders on multiple computers, and to enable a consistent agentic software team workflow across any number of many projects.
@@ -26,22 +26,22 @@ ______________________________________________________________________
 > [!IMPORTANT]
 > **Your configuration lives in your home directory, not in this checkout.** Run `bin/config` before anything else. The installer reads the first of these that exists:
 >
-> 1. `~/.local/config/agentilda-configuration.yml` (what `bin/config` creates)
-> 1. `~/.agentilda-configuration.yml`
+> 1. `~/.local/config/openlanes-configuration.yml` (what `bin/config` creates)
+> 1. `~/.openlanes-configuration.yml`
 > 1. `configuration.yml` in this checkout (legacy; still read when neither home file exists)
 >
 > A home file outlives any clone or worktree, so every checkout on the machine installs the same list. When a home file shadows a `configuration.yml` sitting in the checkout, `scripts/install-sources` says `reading ~/…`, and the checkout's file is ignored.
 
 ```bash
-bin/config                          # create ~/.local/config/agentilda-configuration.yml and edit it
+bin/config                          # create ~/.local/config/openlanes-configuration.yml and edit it
 bin/config --overwrite              # start it over; the old file is backed up to a temp directory first
 scripts/install-sources check       # validate whichever file the installer would read
 ```
 
 What `bin/config` does:
 
-- **Exits 0 and changes nothing** when `~/.local/config/agentilda-configuration.yml` or `~/.agentilda-configuration.yml` already exists.
-- Otherwise **creates `~/.local/config/agentilda-configuration.yml`**, copied from the checkout's `configuration.yml` when there is one (so the list you already install carries over), and from [`configuration.example.yml`](https://github.com/kigster/agentilda-ai-setup/blob/main/configuration.example.yml) when there is not. The checkout's `configuration.yml` is left in place, but no longer read.
+- **Exits 0 and changes nothing** when `~/.local/config/openlanes-configuration.yml` or `~/.openlanes-configuration.yml` already exists.
+- Otherwise **creates `~/.local/config/openlanes-configuration.yml`**, copied from the checkout's `configuration.yml` when there is one (so the list you already install carries over), and from [`configuration.example.yml`](https://github.com/kigster/agent-sync/blob/main/configuration.example.yml) when there is not. The checkout's `configuration.yml` is left in place, but no longer read.
 - **Waits for a keypress** (no Enter needed; Ctrl-C aborts and keeps the new file), then opens the file: on macOS it opens the folder in Finder and the file in `$EDITOR`, or with `open` when `$EDITOR` is unset; elsewhere it uses `$EDITOR`, or opens the folder when `$EDITOR` is unset.
 - **Validates every save** with `scripts/install-sources check`, and reopens the file until it passes. `check` catches YAML syntax errors as well as misspelled keys, unknown source types and bad filters: the same rules `install` enforces.
 - Without a terminal (cron, CI, an agent harness) it creates the file and stops, without opening an editor.
@@ -58,15 +58,15 @@ The configuration file defines what skills and plugins are going to get installe
 - Can install partial skills from a given repo based on regular expression matching
 - Can install plugins by executing commands
 - Can install plugins targeting specific AI agent
-- Comes with an executable `agentilda` which a CLI tool written in Ruby that drives a multi-agent workflow, manages `.plans` folders for project (where spec and plans live), syncs with Linear and much more.
+- Comes with an executable `openlanes` which a CLI tool written in Ruby that drives a multi-agent workflow, manages `.plans` folders for project (where spec and plans live), syncs with Linear and much more.
 
 ## Quick Install
 
 ```bash
 # pre-requisite
-gem install agentilda agent-lock
+gem install openlanes agent-lock llm-evals
 
-# create and edit ~/.local/config/agentilda-configuration.yml
+# create and edit ~/.local/config/openlanes-configuration.yml
 bin/config
 
 # now install these skills and plugins
@@ -172,7 +172,7 @@ The trade, deliberately: an edit to `src/skills/foo` reaches `~/.claude` only wh
 
 ### Configuring what gets installed
 
-The configuration is per machine, because which skills and which coding agents a machine should have is a property of that machine. It lives in `~/.local/config/agentilda-configuration.yml`, which `bin/config` creates (see [Customizing Configuration](#customizing-configuration) for the full lookup order). If you skip `bin/config` and no home file exists, a first `scripts/install-sources` run falls back to the old behaviour: it copies `configuration.example.yml` to a git-ignored `configuration.yml` in the checkout and stops, so you get to read it before it installs anything.
+The configuration is per machine, because which skills and which coding agents a machine should have is a property of that machine. It lives in `~/.local/config/openlanes-configuration.yml`, which `bin/config` creates (see [Customizing Configuration](#customizing-configuration) for the full lookup order). If you skip `bin/config` and no home file exists, a first `scripts/install-sources` run falls back to the old behaviour: it copies `configuration.example.yml` to a git-ignored `configuration.yml` in the checkout and stops, so you get to read it before it installs anything.
 
 It has two top-level keys. `agents:` names the coding agents themselves and the vendor's own install line for each:
 
@@ -233,10 +233,10 @@ ______________________________________________________________________
 | `config/AGENTS.md`          | The instructions every agent reads. Symlinked to `~/AGENTS.md` and `~/.claude/CLAUDE.md`                                                                             |
 | `context/`                  | What every agent gets regardless, including about.md which you should update to be about you.                                                                        |
 | `src/skills/`               | Skills authored in this repo (committed); folded into `skills/` by `install-sources`                                                                                 |
-| `src/commands/`             | Slash commands that wrap `agentilda` with the right guardrails baked in                                                                                              |
+| `src/commands/`             | Slash commands that wrap `openlanes` with the right guardrails baked in                                                                                              |
 | `skills/`                   | Claude skills, **generated**, one directory per skill, symlinked into `~/.claude/skills/`                                                                            |
 | `plugins/`                  | External plugin bundles (e.g. `pstack`), also generated, not committed                                                                                               |
-| `configuration.example.yml` | Committed template that `bin/config` copies to `~/.local/config/agentilda-configuration.yml`, the list `scripts/install-sources` pulls `skills/` and `plugins/` from |
+| `configuration.example.yml` | Committed template that `bin/config` copies to `~/.local/config/openlanes-configuration.yml`, the list `scripts/install-sources` pulls `skills/` and `plugins/` from |
 | `bin/`                      | **Bash** executables, plus `bin/config` (plain Ruby). `setup` is a pure symlink reconciler                                                                           |
 | `scripts/`                  | **Ruby**: `install-sources`, which runs before there is a bundle to run it in                                                                                        |
 | `docs/`                     | Documentation for people rather than context for agents: runbooks, the coverage badge, usage notes                                                                   |
@@ -283,7 +283,7 @@ ______________________________________________________________________
 > [!NOTE]
 > For full information on the workflow states and transitions, please run `tilda docs` and read the file it generates, and prints the path to it on your screen.
 
-This repository originallhy contained a ruby gem that was the orchestrator of the Agentic Team Workflow. This gem has since been moved out of this repository into it's own, and (hopefully) by the time you read this, it will also be on RubyGems, so you can install it with `gem install agentilda`.
+This repository originallhy contained a ruby gem that was the orchestrator of the Agentic Team Workflow. This gem has since been moved out of this repository into it's own, and (hopefully) by the time you read this, it will also be on RubyGems, so you can install it with `gem install openlanes`.
 
 The gem is a Ruby CLI command `tilda` that keeps a project's specifications, plans and pull requests documents in the `.plans`, and drives a team of specialist agents over them. The agents implement the following workflow:
 
@@ -308,11 +308,11 @@ There are five agents, each tuned for a specific task.
 - submit PR,
 - and perform an adversarial review.
 
-Install the gem with `gem install agentilda` and then run `tilda -h` for more options. It's also recommended to add command completion to your shell. Eg, for zsh:
+Install the gem with `gem install openlanes` and then run `tilda -h` for more options. It's also recommended to add command completion to your shell. Eg, for zsh:
 
 ```bash
 # ~/.zshrc
-grep -q agentilda "${HOME}"/.zshrc || echo 'eval "$(agentilda completion zsh)"' >> "${HOME}/.zshrc"
+grep -q openlanes "${HOME}"/.zshrc || echo 'eval "$(openlanes completion zsh)"' >> "${HOME}/.zshrc"
 ```
 
 ______________________________________________________________________

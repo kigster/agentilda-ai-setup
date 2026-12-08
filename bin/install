@@ -262,8 +262,8 @@ if [[ $DRY_RUN -eq 0 ]]; then
     say "  ${c_yellow}$name/ is generated from configuration.yml, not committed, so a${c_reset}"
     say "  ${c_yellow}fresh clone has none until scripts/install-sources builds it.${c_reset}"
     # The same three install-sources looks for, in its order.
-    if [[ ! -f "$HOME/.local/config/agentilda-configuration.yml" &&
-          ! -f "$HOME/.agentilda-configuration.yml" &&
+    if [[ ! -f "$HOME/.local/config/openlanes-configuration.yml" &&
+          ! -f "$HOME/.openlanes-configuration.yml" &&
           ! -f "$REPO_ROOT/configuration.yml" ]]; then
       say "  ${c_yellow}There is no configuration.yml yet either — install-sources seeds${c_reset}"
       say "  ${c_yellow}one from configuration.example.yml and stops so you can read it.${c_reset}"

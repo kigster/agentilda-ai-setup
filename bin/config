@@ -3,11 +3,11 @@
 
 # config — give this machine a configuration under $HOME, then edit it.
 #
-#   bin/config               seed ~/.local/config/agentilda-configuration.yml unless one exists
+#   bin/config               seed ~/.local/config/openlanes-configuration.yml unless one exists
 #   bin/config --overwrite   seed it again, backing the current one up first
 #
-# scripts/install-sources reads the first of ~/.local/config/agentilda-configuration.yml,
-# ~/.agentilda-configuration.yml and the checkout's configuration.yml. A file
+# scripts/install-sources reads the first of ~/.local/config/openlanes-configuration.yml,
+# ~/.openlanes-configuration.yml and the checkout's configuration.yml. A file
 # under $HOME outlives any one clone or worktree, which is the point of
 # moving it there. The seed is the checkout's configuration.yml when there is
 # one, so the list a machine already installs carries over, and
@@ -30,8 +30,8 @@ require "tmpdir"
 # Overridable for the suite, exactly as install-sources' is.
 ROOT = File.realpath(ENV.fetch("INSTALL_SOURCES_ROOT") { File.expand_path("..", __dir__) })
 CONFIG_DIR = File.join(Dir.home, ".local", "config")
-CONFIG_FILE = File.join(CONFIG_DIR, "agentilda-configuration.yml")
-HOME_FILES = [CONFIG_FILE, File.join(Dir.home, ".agentilda-configuration.yml")].freeze
+CONFIG_FILE = File.join(CONFIG_DIR, "openlanes-configuration.yml")
+HOME_FILES = [CONFIG_FILE, File.join(Dir.home, ".openlanes-configuration.yml")].freeze
 LOCAL_FILE = File.join(ROOT, "configuration.yml")
 EXAMPLE_FILE = File.join(ROOT, "configuration.example.yml")
 # Beside this script rather than under ROOT: the suite points ROOT at a tree
@@ -92,7 +92,7 @@ def seed
   end
 
   if File.file?(CONFIG_FILE)
-    backup = File.join(Dir.mktmpdir("agentilda-configuration-"), File.basename(CONFIG_FILE))
+    backup = File.join(Dir.mktmpdir("openlanes-configuration-"), File.basename(CONFIG_FILE))
     FileUtils.cp(CONFIG_FILE, backup)
     ok("backed up #{tilde(CONFIG_FILE)} to #{backup}")
   end
@@ -155,7 +155,7 @@ def usage
   puts <<~USAGE
     config — give this machine a configuration under $HOME, then edit it
 
-      bin/config               seed #{tilde(CONFIG_FILE)} unless it or ~/.agentilda-configuration.yml exists
+      bin/config               seed #{tilde(CONFIG_FILE)} unless it or ~/.openlanes-configuration.yml exists
       bin/config --overwrite   seed it again, backing the current one up to a temp directory first
   USAGE
 end

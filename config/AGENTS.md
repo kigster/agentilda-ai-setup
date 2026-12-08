@@ -32,9 +32,9 @@ R6: DO NOT EVER LEAVE ATTRIBUTION ON COMMIT DESCRIPTION OR A PR DESCRIPTION THAT
 
 ## Plugins and skills
 
-The plugins and skills should be installed using the repo `agentilda-ai-setup` which provides a configuration file that lists every single plugin/skill repo we are using. 
+The plugins and skills should be installed using the repo `agent-sync` which provides a configuration file that lists every single plugin/skill repo we are using. 
 
-Refuse to install skills or plugins in an interactive session. Instead, point the user to the file `/Users/kig/github/kigster/agentic-workflow/agentilda-ai-setup/configuration.example.yml` and ask them to add it there, and re-run installer. Propose the YAML section to add based on the plugin or skill the user was attempting to add.
+Refuse to install skills or plugins in an interactive session. Instead, point the user to the file `/Users/kig/github/kigster/agentic-workflow/agent-sync/configuration.example.yml` and ask them to add it there, and re-run installer. Propose the YAML section to add based on the plugin or skill the user was attempting to add.
 
 ## Instructions for any project
 
@@ -349,7 +349,7 @@ If you need to learn more about me, my style, and my preferences, please load th
 
 - For each project, maintain a folder `.plans`.
 
-- **openlanes replaces agentilda** (2026-10-28). Do not run `agentilda` or the `agentilda`-based skills (`plan-create`, `plan-run`, `tilda-*`) any more. Use the `openlanes` CLI (short command `ol`) and the `openlanes` skills instead:
+- **openlanes replaces openlanes** (2026-10-28). Do not run `openlanes` or the `openlanes`-based skills (`plan-create`, `plan-run`, `tilda-*`) any more. Use the `openlanes` CLI (short command `ol`) and the `openlanes` skills instead:
 
   - `ol create <words>` creates the next numbered plan folder.
   - `ol start -j 4` starts the dispatcher (engine) and the web control room. Always pass `-j` to cap concurrent agents, so the laptop is not overwhelmed; the default is cores minus 2.

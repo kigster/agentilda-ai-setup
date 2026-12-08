@@ -9,8 +9,8 @@
 #   scripts/install-sources --no-executables  # run no installer: no agents, executables or commands
 #   scripts/install-sources list         # what's configured, and what's installed
 #
-# Reads the first of ~/.local/config/agentilda-configuration.yml,
-# ~/.agentilda-configuration.yml and configuration.yml that exists; with none
+# Reads the first of ~/.local/config/openlanes-configuration.yml,
+# ~/.openlanes-configuration.yml and configuration.yml that exists; with none
 # of them, a first run seeds configuration.yml from the committed
 # configuration.example.yml beside it. Each source is cloned into `.sources/<name>`
 # (gitignored — kept only so a plain `install-sources` can `git pull` instead
@@ -60,8 +60,8 @@ ROOT = File.realpath(ENV.fetch("INSTALL_SOURCES_ROOT") { File.expand_path("..", 
 # fallback, and the only one a first run seeds.
 LOCAL_CONFIG_FILE = File.join(ROOT, "configuration.yml")
 CONFIG_CANDIDATES = [
-  File.join(Dir.home, ".local", "config", "agentilda-configuration.yml"),
-  File.join(Dir.home, ".agentilda-configuration.yml"),
+  File.join(Dir.home, ".local", "config", "openlanes-configuration.yml"),
+  File.join(Dir.home, ".openlanes-configuration.yml"),
   LOCAL_CONFIG_FILE
 ].freeze
 CONFIG_FILE = CONFIG_CANDIDATES.find { |f| File.file?(f) } || LOCAL_CONFIG_FILE
