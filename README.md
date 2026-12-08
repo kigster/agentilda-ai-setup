@@ -2,15 +2,11 @@
 
 [![CircleCI](https://dl.circleci.com/status-badge/img/gh/kigster/openlanes/tree/main.svg?style=svg&circle-token=CCIPRJ_DrNBun6pLLc988EVbduHJm_9ec6ada64b6bd9406d19ca4e1aa56a249c20087d)](https://dl.circleci.com/status-badge/redirect/gh/kigster/openlanes/tree/main)
 
-<img width="100%" src="docs/logo/openlanes-logo-medium.avif"/>
-
 #### What is this?
 
 This repo is a collection of installers (BASH and Ruby) which ensure a consistent vendor-neutral agentic setup on your computer, coupled with an agentic software team that diligently creates your feature specs in collaboration with you, and then works on them until they become reviewed, CI-passing PRs that you get to merge.
 
 Here is a screenshot of agents working on two plans at the same time, but on two different phases of the process:
-
-![workflow](docs/img/openlanes-two-plan-work.png)
 
 > [!NOTE]
 > 1. **[`openlanes`](https://github.com/kigster/openlanes)** is the Ruby Gem, which is a CLI tool that creates and manages the `.plans` folder, and comes with eight or so specialized agents that take a spec.md file and work through it until it's a set of PRs open, reviewed, and passing on your CI. It does not automatically merge anything.
