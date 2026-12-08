@@ -10,8 +10,6 @@ This repo is a collection of installers (BASH and Ruby) which ensure a consisten
 
 Here is a screenshot of agents working on two plans at the same time, but on two different phases of the process:
 
-![workflow](docs/img/agentilda-two-plan-work.png)
-
 > [!NOTE]
 > 1. **[`agentilda`](https://github.com/kigster/agentilda)** is the Ruby Gem, which is a CLI tool that creates and manages the `.plans` folder, and comes with eight or so specialized agents that take a spec.md file and work through it until it's a set of PRs open, reviewed, and passing on your CI. It does not automatically merge anything.
 > 1. **[`agentilda-ai-setup`](https://kigster/agentilda-ai-setup)** is the GitHub repo that's a mixture of BASH and Ruby installers. It's comes with the **[`configuration.yml`](https://github.com/kigster/agentilda-ai-setup/blob/main/configuration.example.yml)** file, which lists the installation commands for the coding agents you'd like to install locally, any other executables you might want (for instance, it installs `bt` — braintrust's CLI utility), and then you can list any number of Github Repos and use them to install skills, plugins, commands from them, specifying exactly which you want to install and which you want to exclude. Moreover you can specify a sub-directory of a github repo to install from.
