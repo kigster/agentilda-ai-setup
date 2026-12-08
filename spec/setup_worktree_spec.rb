@@ -42,7 +42,7 @@ RSpec.describe "bin/setup-worktree" do
     write(".env.example", "TRACKED_SAMPLE=1\n")
     git(main, "add", "-A")
     git(main, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing", "-c", "commit.gpgsign=false",
-      "commit", "-qm", "seed")
+        "commit", "-qm", "seed")
 
     write(".env", "SECRET=from-main\n")
     write("config/credentials/test.key", "testkey\n")
@@ -54,7 +54,7 @@ RSpec.describe "bin/setup-worktree" do
 
   # @return [Array(String, Process::Status)] combined output and the status
   def run(*)
-    out, err, status = Open3.capture3({"NO_COLOR" => "1"}, script, *)
+    out, err, status = Open3.capture3({ "NO_COLOR" => "1" }, script, *)
     [out + err, status]
   end
 
@@ -165,12 +165,12 @@ RSpec.describe "bin/setup-worktree" do
     # with a verdict, so the expectation fails for a reason unrelated to the
     # script. That cost a debugging round the first time.
     it "needs no path when run from inside the worktree" do
-      out, err, status = Open3.capture3({"NO_COLOR" => "1"}, script, chdir: tree)
+      out, err, status = Open3.capture3({ "NO_COLOR" => "1" }, script, chdir: tree)
       expect(status).to be_success, out + err
     end
 
     it "copies the same files that way" do
-      Open3.capture3({"NO_COLOR" => "1"}, script, chdir: tree)
+      Open3.capture3({ "NO_COLOR" => "1" }, script, chdir: tree)
       expect(File.read(File.join(tree, ".env"))).to eq("SECRET=from-main\n")
     end
   end
@@ -185,7 +185,7 @@ RSpec.describe "bin/setup-worktree" do
       File.write(File.join(bare, "only.txt"), "x\n")
       git(bare, "add", "-A")
       git(bare, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing", "-c", "commit.gpgsign=false",
-        "commit", "-qm", "seed")
+          "commit", "-qm", "seed")
       git(bare, "worktree", "add", "-q", bare_tree, "-b", "side")
     end
 

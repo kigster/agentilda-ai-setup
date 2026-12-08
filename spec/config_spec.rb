@@ -5,11 +5,11 @@ require "pty"
 require "tmpdir"
 require "yaml"
 
-# `bin/config` is tested the way it is used: as a process, with HOME and
+# `exe/agent-sync-config` is tested the way it is used: as a process, with HOME and
 # INSTALL_SOURCES_ROOT pointed at a throwaway tree. `open` and `xdg-open` are
 # stubbed on PATH, so no run here ever shows a Finder window.
-RSpec.describe "bin/config" do
-  let(:script) { File.expand_path("../bin/config", __dir__) }
+RSpec.describe "exe/agent-sync-config" do
+  let(:script) { File.expand_path("../exe/agent-sync-config", __dir__) }
   let(:target) { File.join(home, ".local", "config", "openlanes-configuration.yml") }
   let(:valid) { YAML.dump("sources" => []) }
 
@@ -37,12 +37,14 @@ RSpec.describe "bin/config" do
     end
   end
 
-  def env(extra = {}) = {"INSTALL_SOURCES_ROOT" => root, "HOME" => home, "NO_COLOR" => "1",
-                         "RUBYOPT" => "-W0", "PATH" => "#{bin}:#{ENV["PATH"]}", "EDITOR" => nil}.merge(extra)
+  def env(extra = {})
+    { "INSTALL_SOURCES_ROOT" => root, "HOME" => home, "NO_COLOR" => "1",
+      "RUBYOPT" => "-W0", "PATH" => "#{bin}:#{ENV.fetch("PATH", nil)}", "EDITOR" => nil }.merge(extra)
+  end
 
   # @return [Array(String, Process::Status)] everything printed, and the exit status
-  def run_config(*args, **extra)
-    out, err, status = Open3.capture3(env(extra), script, *args)
+  def run_config(*, **extra)
+    out, err, status = Open3.capture3(env(extra), script, *)
     [out + err, status]
   end
 

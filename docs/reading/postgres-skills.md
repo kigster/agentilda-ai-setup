@@ -45,6 +45,6 @@ Every class skill assumes `postgres-schema/references/core.md` has already been 
 
 ## Installing
 
-All four live in `src/skills/`, one directory each, and `scripts/install-sources` links every one of them into `skills/` because that is what it does with every child of `src/skills/`. Nothing has to be added to `configuration.yml`: that file is for sources fetched from elsewhere, and these were written here.
+All four live in `src/skills/`, one directory each, and `exe/install-sources` links every one of them into `skills/` because that is what it does with every child of `src/skills/`. Nothing has to be added to `configuration.yml`: that file is for sources fetched from elsewhere, and these were written here.
 
 The four install as a set, and that matters. The router is useless without the skills it routes to, and each class skill is incomplete without the router's `references/core.md`. Narrowing the set by hand leaves an agent following half a convention.

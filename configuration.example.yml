@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=./configuration.schema.json
 # What this machine should have: which coding agents, and which skills and
 # plugins to give them. Copy to configuration.yml, which is git-ignored and
-# is the file `scripts/install-sources` actually reads. A first run does the
+# is the file `exe/install-sources` actually reads. A first run does the
 # copy for you, then stops so you can read it before it installs anything.
 #
-# Add a repo here instead of installing it by hand: `scripts/install-sources`
+# Add a repo here instead of installing it by hand: `exe/install-sources`
 # clones it into `.sources/<name>` (gitignored, kept for `git pull` reuse and
 # for recording exactly which commit is installed) and installs its content
 # into `skills/` or `plugins/` — both also gitignored, both fully regenerable
@@ -98,12 +98,12 @@
 # that lives outside PATH, or one where being on PATH is not the same as being
 # set up. `-f` runs the installer anyway, however the check answered.
 #
-# A bare `scripts/install-sources` installs this block, then `executables:`,
+# A bare `exe/install-sources` installs this block, then `executables:`,
 # then the sources. Binaries first, because a source's `install:` line may
 # well be one of them: `bt setup skills` cannot run on a machine with no `bt`.
 #
-#   scripts/install-sources agents            # what is configured, and what is installed
-#   scripts/install-sources agents install    # install the ones that are missing
+#   exe/install-sources agents            # what is configured, and what is installed
+#   exe/install-sources agents install    # install the ones that are missing
 #
 # This list is also what `agents:` on a source below is matched against: a
 # source for an agent that is neither installed nor listed here is skipped,
@@ -144,9 +144,9 @@ agents:
 # date. It runs only when asked for by name, never as part of a sync, and
 # never for an entry that is not installed yet. `agents:` takes it too.
 #
-#   scripts/install-sources executables
-#   scripts/install-sources executables install [name...]
-#   scripts/install-sources executables update [name...]
+#   exe/install-sources executables
+#   exe/install-sources executables install [name...]
+#   exe/install-sources executables update [name...]
 executables:
   - name: bt
     installer: curl -fsSL https://bt.dev/cli/install.sh | bash

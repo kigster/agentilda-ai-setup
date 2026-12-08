@@ -4,14 +4,14 @@ require "open3"
 require "tmpdir"
 require "yaml"
 
-# `scripts/install-sources` is a standalone executable rather than a library:
+# `exe/install-sources` is a standalone executable rather than a library:
 # it belongs to the installer at the root of this repo. It has to run on a
 # machine that has not seen `bundle install` yet. So it is tested the way it
 # is used: by running it against throwaway git repositories on disk and
 # `INSTALL_SOURCES_ROOT` pointed at a throwaway tree. Nothing here reaches
 # the network.
-RSpec.describe "scripts/install-sources" do
-  let(:script) { File.expand_path("../scripts/install-sources", __dir__) }
+RSpec.describe "exe/install-sources" do
+  let(:script) { File.expand_path("../exe/install-sources", __dir__) }
 
   # @param dir [String] where the repository goes
   # @param skills [Array<String>] one SKILL.md-rooted directory per name
@@ -28,7 +28,7 @@ RSpec.describe "scripts/install-sources" do
     # this one, and the suite would fail on whose laptop it ran rather than on
     # anything install-sources did.
     git(dir, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing",
-      "-c", "commit.gpgsign=false", "commit", "-qm", "seed")
+        "-c", "commit.gpgsign=false", "commit", "-qm", "seed")
     dir
   end
 
@@ -57,7 +57,7 @@ RSpec.describe "scripts/install-sources" do
   #
   # @return [Array(String, Process::Status)] stderr and the exit status
   def install(*)
-    env = {"INSTALL_SOURCES_ROOT" => root, "HOME" => home, "NO_COLOR" => "1", "RUBYOPT" => "-W0"}
+    env = { "INSTALL_SOURCES_ROOT" => root, "HOME" => home, "NO_COLOR" => "1", "RUBYOPT" => "-W0" }
     out, err, status = Open3.capture3(env, script, *)
     [out + err, status]
   end
@@ -83,7 +83,7 @@ RSpec.describe "scripts/install-sources" do
   # @param fail_with [Integer, nil] exit non-zero instead of writing anything
   # @return [String] the command line to put in `install:`
   def installer(name: "fake-installer", skills: [], plugins: [], tally: nil, fail_with: nil,
-    root: ".claude", at_git_root: false)
+                root: ".claude", at_git_root: false)
     script = File.join(tmp, name)
     File.write(script, <<~SH)
       #!/usr/bin/env ruby
@@ -127,7 +127,7 @@ RSpec.describe "scripts/install-sources" do
   describe "with no filter" do
     it "installs every skill the source carries" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }])
 
       _output, status = install
       expect(status).to be_success
@@ -138,8 +138,8 @@ RSpec.describe "scripts/install-sources" do
   describe "include_skills" do
     it "installs only the skills whose name matches" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/\\A(alpha|gamma)\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/\\A(alpha|gamma)\\z/" }])
 
       _output, status = install
       expect(status).to be_success
@@ -148,8 +148,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "accepts a bare pattern and regexp flags" do
       repo = upstream(File.join(tmp, "up"), %w[Alpha beta])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/alpha/i"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/alpha/i" }])
 
       expect(install.last).to be_success
       expect(installed_skills).to eq(%w[Alpha])
@@ -157,8 +157,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "matches the installed name, not the path inside the source" do
       repo = upstream(File.join(tmp, "up"), %w[engineering/alpha deprecated/beta])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/\\Aalpha\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/\\Aalpha\\z/" }])
 
       expect(install.last).to be_success
       expect(installed_skills).to eq(%w[alpha])
@@ -168,8 +168,8 @@ RSpec.describe "scripts/install-sources" do
   describe "exclude_skills" do
     it "installs everything except the skills whose name matches" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "exclude_skills" => "/\\Abeta\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "exclude_skills" => "/\\Abeta\\z/" }])
 
       _output, status = install
       expect(status).to be_success
@@ -178,8 +178,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "names what it skipped" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "exclude_skills" => "/beta/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "exclude_skills" => "/beta/" }])
 
       output, _status = install
       expect(output).to include("exclude_skills /beta/ skipped 1 of 2: beta")
@@ -189,8 +189,8 @@ RSpec.describe "scripts/install-sources" do
   describe "a plugin source" do
     it "filters the fan-out into skills/ but keeps the bundle whole" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta])
-      write_config([{"name" => "up", "type" => "plugin", "repo" => repo,
-                     "include_skills" => "/\\Aalpha\\z/"}])
+      write_config([{ "name" => "up", "type" => "plugin", "repo" => repo,
+                      "include_skills" => "/\\Aalpha\\z/" }])
 
       expect(install.last).to be_success
       expect(installed_skills).to eq(%w[alpha])
@@ -201,7 +201,7 @@ RSpec.describe "scripts/install-sources" do
   describe "tightening a filter after the fact" do
     it "unlinks the skills it installed last time and no longer installs" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      source = {"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}
+      source = { "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }
       write_config([source])
       expect(install.last).to be_success
       expect(installed_skills).to eq(%w[alpha beta gamma])
@@ -215,7 +215,7 @@ RSpec.describe "scripts/install-sources" do
 
     it "previews the unlinking under --dry-run without doing it" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta])
-      source = {"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}
+      source = { "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }
       write_config([source])
       install
 
@@ -228,10 +228,10 @@ RSpec.describe "scripts/install-sources" do
 
     it "leaves a skill alone when the source it came from could not be enumerated" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }])
       install
 
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "nowhere"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "nowhere" }])
       _output, status = install
       expect(status).to be_success
       expect(installed_skills).to eq(%w[alpha beta])
@@ -244,8 +244,8 @@ RSpec.describe "scripts/install-sources" do
   describe "both filters on one source" do
     it "installs everything the first rule allows, less what the second denies" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/.*/", "exclude_skills" => "/\\Abeta\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/.*/", "exclude_skills" => "/\\Abeta\\z/" }])
 
       _output, status = install
       expect(status).to be_success
@@ -254,8 +254,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "reads the other way round when the other key is written first" do
       repo = upstream(File.join(tmp, "up"), %w[alpha beta gamma])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "exclude_skills" => "/.*/", "include_skills" => "/\\Abeta\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "exclude_skills" => "/.*/", "include_skills" => "/\\Abeta\\z/" }])
 
       _output, status = install
       expect(status).to be_success
@@ -264,8 +264,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "says both rules, in order, in the listing" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/.*/", "exclude_skills" => "/\\Aalpha\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/.*/", "exclude_skills" => "/\\Aalpha\\z/" }])
 
       output, status = install("list")
       expect(status).to be_success
@@ -276,8 +276,8 @@ RSpec.describe "scripts/install-sources" do
   describe "a config it will not guess past" do
     it "refuses a filter key with no pattern under it" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => nil}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => nil }])
 
       output, status = install
       expect(status).not_to be_success
@@ -287,8 +287,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "refuses a pattern that does not compile" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "include_skills" => "/alpha(/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "include_skills" => "/alpha(/" }])
 
       output, status = install
       expect(status).not_to be_success
@@ -299,22 +299,23 @@ RSpec.describe "scripts/install-sources" do
   describe "list" do
     it "reports the filter alongside the source" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "exclude_skills" => "/\\Aalpha\\z/"}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "exclude_skills" => "/\\Aalpha\\z/" }])
 
       output, status = install("list")
       expect(status).to be_success
       expect(output).to include("exclude_skills /\\Aalpha\\z/")
     end
   end
+
   # `npx skills add …` and friends install a skill without a repository to
   # clone. Running the command inside `.sources/<name>` rather than letting it
   # write to ~/.claude/skills is what keeps its output inside the manifest,
   # the filters and the prune that every other source type relies on.
   describe "a command source" do
     it "installs the skills the command wrote" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha beta])}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha beta]) }])
 
       _output, status = install
       expect(status).to be_success
@@ -322,8 +323,8 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "installs the plugin bundles the command wrote, and their skills with them" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(plugins: %w[quota])}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(plugins: %w[quota]) }])
 
       install
       aggregate_failures do
@@ -337,8 +338,8 @@ RSpec.describe "scripts/install-sources" do
     # several times a day.
     it "runs the command once and leaves it alone on the next run" do
       tally = File.join(tmp, "runs")
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], tally: tally)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], tally: tally) }])
 
       2.times { install }
 
@@ -350,8 +351,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "runs it again under --force, which is what wipes .sources" do
       tally = File.join(tmp, "runs")
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], tally: tally)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], tally: tally) }])
 
       install
       install("-f")
@@ -360,8 +361,8 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "reports a command that failed, and installs nothing" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(fail_with: 3)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(fail_with: 3) }])
 
       output, status = install
       aggregate_failures do
@@ -372,7 +373,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "says so when the command is not on PATH rather than dying" do
-      write_config([{"name" => "cmd", "type" => "command", "install" => "definitely-not-a-command --yes"}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => "definitely-not-a-command --yes" }])
 
       output, status = install
       aggregate_failures do
@@ -382,9 +383,9 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "takes filters like any other source" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha beta gamma]),
-                     "include_skills" => "/\\A(alpha|gamma)\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha beta gamma]),
+                      "include_skills" => "/\\A(alpha|gamma)\\z/" }])
 
       install
       expect(installed_skills).to eq(%w[alpha gamma])
@@ -394,19 +395,19 @@ RSpec.describe "scripts/install-sources" do
     # ordinary source tree, so tightening a filter takes a skill back.
     it "unlinks what a tightened filter no longer admits" do
       command = installer(skills: %w[alpha beta])
-      write_config([{"name" => "cmd", "type" => "command", "install" => command}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => command }])
       install
       expect(installed_skills).to eq(%w[alpha beta])
 
-      write_config([{"name" => "cmd", "type" => "command", "install" => command,
-                     "exclude_skills" => "/\\Abeta\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => command,
+                      "exclude_skills" => "/\\Abeta\\z/" }])
       install
 
       expect(installed_skills).to eq(%w[alpha])
     end
 
     it "lists the command it runs, and whether it has run" do
-      write_config([{"name" => "cmd", "type" => "command", "install" => installer(skills: %w[alpha])}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => installer(skills: %w[alpha]) }])
 
       before, = install("list")
       install
@@ -425,7 +426,7 @@ RSpec.describe "scripts/install-sources" do
     let(:both) { installer(skills: %w[alpha], plugins: %w[quota]) }
 
     it "takes both halves by default" do
-      write_config([{"name" => "cmd", "type" => "command", "install" => both}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => both }])
 
       install
       aggregate_failures do
@@ -435,7 +436,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "takes the skills and leaves the bundle" do
-      write_config([{"name" => "cmd", "type" => "command", "install" => both, "adopt" => ["skills"]}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => both, "adopt" => ["skills"] }])
 
       install
       aggregate_failures do
@@ -445,7 +446,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "takes the bundle and leaves the skills, its own included" do
-      write_config([{"name" => "cmd", "type" => "command", "install" => both, "adopt" => ["plugins"]}])
+      write_config([{ "name" => "cmd", "type" => "command", "install" => both, "adopt" => ["plugins"] }])
 
       install
       aggregate_failures do
@@ -457,36 +458,36 @@ RSpec.describe "scripts/install-sources" do
 
   describe "include_plugins and exclude_plugins" do
     it "installs only the bundles whose name matches" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(plugins: %w[quota ledger]),
-                     "include_plugins" => "/\\Aquota\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(plugins: %w[quota ledger]),
+                      "include_plugins" => "/\\Aquota\\z/" }])
 
       install
       expect(installed_plugins).to eq(%w[quota])
     end
 
     it "installs every bundle except those whose name matches" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(plugins: %w[quota ledger]),
-                     "exclude_plugins" => "/\\Aquota\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(plugins: %w[quota ledger]),
+                      "exclude_plugins" => "/\\Aquota\\z/" }])
 
       install
       expect(installed_plugins).to eq(%w[ledger])
     end
 
     it "skips the skills of a bundle it did not install" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(plugins: %w[quota ledger]),
-                     "exclude_plugins" => "/\\Aquota\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(plugins: %w[quota ledger]),
+                      "exclude_plugins" => "/\\Aquota\\z/" }])
 
       install
       expect(installed_skills).to eq(%w[ledger-skill])
     end
 
     it "applies both, in the order written, when a source sets the pair" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(plugins: %w[quota ledger tax]),
-                     "include_plugins" => "/.*/", "exclude_plugins" => "/\\Aledger\\z/"}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(plugins: %w[quota ledger tax]),
+                      "include_plugins" => "/.*/", "exclude_plugins" => "/\\Aledger\\z/" }])
 
       install
       expect(installed_plugins).to eq(%w[quota tax])
@@ -494,8 +495,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "applies to a plain plugin source too" do
       repo = upstream(File.join(tmp, "up"), %w[alpha], under: "pstack/skills")
-      write_config([{"name" => "pstack", "type" => "plugin", "repo" => repo, "path" => "pstack",
-                     "exclude_plugins" => "/\\Apstack\\z/"}])
+      write_config([{ "name" => "pstack", "type" => "plugin", "repo" => repo, "path" => "pstack",
+                      "exclude_plugins" => "/\\Apstack\\z/" }])
 
       install
       aggregate_failures do
@@ -522,8 +523,8 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "installs every directory under path as a bundle of its own" do
-      write_config([{"name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger]),
-                     "path" => "plugins"}])
+      write_config([{ "name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger]),
+                      "path" => "plugins" }])
 
       _output, status = install
       expect(status).to be_success
@@ -531,17 +532,17 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "narrows to the bundles the filters leave, in the order written" do
-      write_config([{"name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger tax]),
-                     "path" => "plugins", "include_plugins" => "/.*/",
-                     "exclude_plugins" => "/\\Aledger\\z/"}])
+      write_config([{ "name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger tax]),
+                      "path" => "plugins", "include_plugins" => "/.*/",
+                      "exclude_plugins" => "/\\Aledger\\z/" }])
 
       install
       expect(installed_plugins).to eq(%w[quota tax])
     end
 
     it "fans each installed bundle's own skills out, and adopt: plugins stops that" do
-      source = {"name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota]),
-                "path" => "plugins"}
+      source = { "name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota]),
+                 "path" => "plugins" }
       write_config([source])
       install
       expect(installed_skills).to eq(%w[quota-skill])
@@ -555,8 +556,8 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "takes back a bundle a tightened filter no longer installs" do
-      source = {"name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger]),
-                "path" => "plugins"}
+      source = { "name" => "market", "type" => "plugins", "repo" => marketplace(%w[quota ledger]),
+                 "path" => "plugins" }
       write_config([source])
       install
 
@@ -581,45 +582,46 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "refuses a command source with nothing to run" do
-      refuses({"name" => "cmd", "type" => "command"}, "needs an `install:`")
+      refuses({ "name" => "cmd", "type" => "command" }, "needs an `install:`")
     end
 
     it "refuses a command source that also names a repo" do
-      refuses({"name" => "cmd", "type" => "command", "install" => "true", "repo" => "git@example.com:x.git"},
-        "would be ignored")
+      refuses({ "name" => "cmd", "type" => "command", "install" => "true", "repo" => "git@example.com:x.git" },
+              "would be ignored")
     end
 
     it "refuses an install: on a source that clones" do
-      refuses({"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "install" => "true"},
-        "only runs on a type: command source")
+      refuses({ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "install" => "true" },
+              "only runs on a type: command source")
     end
 
     it "refuses adopt: on a source that has only skills to give" do
-      refuses({"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "adopt" => ["plugins"]},
-        "means nothing on a type: skills source")
+      refuses({ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "adopt" => ["plugins"] },
+              "means nothing on a type: skills source")
     end
 
     it "refuses an adopt: it does not recognise" do
-      refuses({"name" => "cmd", "type" => "command", "install" => "true", "adopt" => ["commands"]},
-        "expected skills or plugins")
+      refuses({ "name" => "cmd", "type" => "command", "install" => "true", "adopt" => ["commands"] },
+              "expected skills or plugins")
     end
 
     it "refuses a plugin filter on a source that installs no bundles" do
-      refuses({"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git",
-               "include_plugins" => "/x/"}, "installs no plugin bundles")
+      refuses({ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git",
+                "include_plugins" => "/x/" }, "installs no plugin bundles")
     end
 
     it "refuses a plugin filter with no pattern under it" do
-      refuses({"name" => "cmd", "type" => "command", "install" => "true",
-               "include_plugins" => nil}, "include_plugins has no pattern")
+      refuses({ "name" => "cmd", "type" => "command", "install" => "true",
+                "include_plugins" => nil }, "include_plugins has no pattern")
     end
   end
+
   # `install` here never has a terminal: Open3 gives the child a pipe. That is
   # the same shape as cron, CI or an agent harness, and the branch that matters
   # most, because it is the one where nobody is watching.
   describe "a first run with no configuration.yml" do
     it "seeds one from the example, and installs nothing until it has been read" do
-      write_example([{"name" => "up", "type" => "skills", "repo" => "/nowhere", "path" => "skills"}])
+      write_example([{ "name" => "up", "type" => "skills", "repo" => "/nowhere", "path" => "skills" }])
 
       output, status = install
       aggregate_failures do
@@ -632,7 +634,7 @@ RSpec.describe "scripts/install-sources" do
 
     it "installs on the next run, now that the file is there" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_example([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}])
+      write_example([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }])
 
       install
       _output, status = install
@@ -661,7 +663,7 @@ RSpec.describe "scripts/install-sources" do
     def config_at(path, skills)
       repo = upstream(File.join(tmp, File.basename(path, ".yml") + "-up"), skills)
       FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, YAML.dump("sources" => [{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}]))
+      File.write(path, YAML.dump("sources" => [{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }]))
     end
 
     it "prefers ~/.local/config/openlanes-configuration.yml over the other two" do
@@ -708,6 +710,7 @@ RSpec.describe "scripts/install-sources" do
       expect(File.exist?(File.join(root, "configuration.yml"))).to be(false)
     end
   end
+
   # `sh` stands in for an installed agent: every machine that can run this
   # suite has one on PATH, and none has an executable called
   # `definitely-not-an-agent`, so neither case needs PATH rearranged under it.
@@ -717,7 +720,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "says where it found an agent that is already installed" do
-      write_agents([{"name" => "sh"}])
+      write_agents([{ "name" => "sh" }])
 
       output, status = install("agents")
       aggregate_failures do
@@ -727,20 +730,20 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "shows the command it would run for one that is missing" do
-      write_agents([{"name" => "definitely-not-an-agent", "installer" => "curl https://example.com | sh"}])
+      write_agents([{ "name" => "definitely-not-an-agent", "installer" => "curl https://example.com | sh" }])
 
       output, _status = install("agents")
       expect(output).to include("not installed").and include("curl https://example.com | sh")
     end
 
     it "says so when a missing agent has no installer to run" do
-      write_agents([{"name" => "definitely-not-an-agent"}])
+      write_agents([{ "name" => "definitely-not-an-agent" }])
 
       expect(install("agents").first).to include("no installer:")
     end
 
     it "names the command rather than running it under --dry-run" do
-      write_agents([{"name" => "definitely-not-an-agent", "installer" => "exit 3"}])
+      write_agents([{ "name" => "definitely-not-an-agent", "installer" => "exit 3" }])
 
       output, status = install("-n", "agents", "install")
       aggregate_failures do
@@ -750,13 +753,13 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "reports an installer that failed" do
-      write_agents([{"name" => "definitely-not-an-agent", "installer" => "exit 3"}])
+      write_agents([{ "name" => "definitely-not-an-agent", "installer" => "exit 3" }])
 
       expect(install("agents", "install").first).to include("exited 3")
     end
 
     it "refuses a name that is not on the list" do
-      write_agents([{"name" => "sh"}])
+      write_agents([{ "name" => "sh" }])
 
       output, status = install("agents", "install", "nosuch")
       aggregate_failures do
@@ -766,7 +769,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "refuses an entry with no name" do
-      write_agents([{"installer" => "true"}])
+      write_agents([{ "installer" => "true" }])
 
       output, status = install("agents")
       aggregate_failures do
@@ -780,7 +783,7 @@ RSpec.describe "scripts/install-sources" do
     # tool, so nothing but the verb itself reaches this.
     describe "update:" do
       it "runs the line for one that is installed" do
-        write_agents([{"name" => "sh", "update" => "exit 0"}])
+        write_agents([{ "name" => "sh", "update" => "exit 0" }])
 
         output, status = install("agents", "update")
         aggregate_failures do
@@ -790,13 +793,13 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "reports an update that failed" do
-        write_agents([{"name" => "sh", "update" => "exit 3"}])
+        write_agents([{ "name" => "sh", "update" => "exit 3" }])
 
         expect(install("agents", "update").first).to include("update exited 3")
       end
 
       it "names the command rather than running it under --dry-run" do
-        write_agents([{"name" => "sh", "update" => "exit 3"}])
+        write_agents([{ "name" => "sh", "update" => "exit 3" }])
 
         output, status = install("-n", "agents", "update")
         aggregate_failures do
@@ -807,7 +810,7 @@ RSpec.describe "scripts/install-sources" do
 
       # Updating something absent is installing it, which is the other verb.
       it "leaves one that is not installed to install" do
-        write_agents([{"name" => "definitely-not-an-agent", "installer" => "exit 3", "update" => "exit 3"}])
+        write_agents([{ "name" => "definitely-not-an-agent", "installer" => "exit 3", "update" => "exit 3" }])
 
         output = install("agents", "update").first
         aggregate_failures do
@@ -817,13 +820,13 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "says so for an entry that states none" do
-        write_agents([{"name" => "sh"}])
+        write_agents([{ "name" => "sh" }])
 
         expect(install("agents", "update").first).to include("no update: to run")
       end
 
       it "updates only the names asked for" do
-        write_agents([{"name" => "sh", "update" => "exit 3"}, {"name" => "env", "update" => "exit 4"}])
+        write_agents([{ "name" => "sh", "update" => "exit 3" }, { "name" => "env", "update" => "exit 4" }])
 
         output = install("agents", "update", "env").first
         aggregate_failures do
@@ -833,7 +836,7 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "refuses a name that is not on the list" do
-        write_agents([{"name" => "sh", "update" => "true"}])
+        write_agents([{ "name" => "sh", "update" => "true" }])
 
         output, status = install("agents", "update", "nosuch")
         aggregate_failures do
@@ -843,7 +846,7 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "refuses one that is not a command line" do
-        write_agents([{"name" => "sh", "update" => 42}])
+        write_agents([{ "name" => "sh", "update" => 42 }])
 
         output, status = install("agents", "update")
         aggregate_failures do
@@ -854,7 +857,7 @@ RSpec.describe "scripts/install-sources" do
 
       # A routine sync installs what is missing and leaves the rest alone.
       it "is no part of a bare run" do
-        write_agents([{"name" => "sh", "update" => "exit 3"}])
+        write_agents([{ "name" => "sh", "update" => "exit 3" }])
 
         expect(install.first).not_to include("exited 3")
       end
@@ -864,7 +867,7 @@ RSpec.describe "scripts/install-sources" do
     # tools where being on PATH under your own name is not that question.
     describe "exists:" do
       it "takes a passing check as installed, whatever PATH says" do
-        write_agents([{"name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true"}])
+        write_agents([{ "name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true" }])
 
         output, status = install("agents", "install")
         aggregate_failures do
@@ -875,7 +878,7 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "runs the installer when the check fails, though the name is on PATH" do
-        write_agents([{"name" => "sh", "installer" => "exit 3", "exists" => "false"}])
+        write_agents([{ "name" => "sh", "installer" => "exit 3", "exists" => "false" }])
 
         expect(install("agents", "install").first).to include("exited 3")
       end
@@ -886,13 +889,13 @@ RSpec.describe "scripts/install-sources" do
         probe = File.join(tmp, "probe")
         File.write(probe, "#!/bin/sh\necho LOUD\n")
         File.chmod(0o755, probe)
-        write_agents([{"name" => "definitely-not-an-agent", "exists" => probe}])
+        write_agents([{ "name" => "definitely-not-an-agent", "exists" => probe }])
 
         expect(install("agents").first).not_to include("LOUD")
       end
 
       it "refuses one that is not a command line" do
-        write_agents([{"name" => "sh", "exists" => 42}])
+        write_agents([{ "name" => "sh", "exists" => 42 }])
 
         output, status = install("agents")
         aggregate_failures do
@@ -902,7 +905,7 @@ RSpec.describe "scripts/install-sources" do
       end
 
       it "installs anyway under -f, however the check answered" do
-        write_agents([{"name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true"}])
+        write_agents([{ "name" => "definitely-not-an-agent", "installer" => "exit 3", "exists" => "true" }])
 
         expect(install("-f", "agents", "install").first).to include("exited 3")
       end
@@ -915,7 +918,7 @@ RSpec.describe "scripts/install-sources" do
     def write_config(doc) = File.write(File.join(root, "configuration.yml"), YAML.dump(doc))
 
     it "reports and installs the same way agents do" do
-      write_config("executables" => [{"name" => "definitely-not-a-binary", "installer" => "exit 3"}])
+      write_config("executables" => [{ "name" => "definitely-not-a-binary", "installer" => "exit 3" }])
 
       output, _status = install("executables")
       expect(output).to include("not installed").and include("exit 3")
@@ -923,13 +926,13 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "says so when there is no block at all" do
-      write_config("agents" => [{"name" => "sh"}])
+      write_config("agents" => [{ "name" => "sh" }])
 
       expect(install("executables").first).to include("no executables: block")
     end
 
     it "refuses a name that is not on the list" do
-      write_config("executables" => [{"name" => "sh"}])
+      write_config("executables" => [{ "name" => "sh" }])
 
       output, status = install("executables", "install", "nosuch")
       aggregate_failures do
@@ -942,9 +945,9 @@ RSpec.describe "scripts/install-sources" do
     # nobody to install for. Only `agents:` answers that question.
     it "is not what a source's agents: is matched against" do
       write_config(
-        "agents" => [{"name" => "claude"}],
-        "executables" => [{"name" => "bt"}],
-        "sources" => [{"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => ["bt"]}]
+        "agents" => [{ "name" => "claude" }],
+        "executables" => [{ "name" => "bt" }],
+        "sources" => [{ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => ["bt"] }]
       )
 
       expect(install("--dry-run").first).to include("none of which this machine has")
@@ -956,22 +959,22 @@ RSpec.describe "scripts/install-sources" do
   describe "a bare run" do
     it "installs agents, then executables, then the sources" do
       File.write(File.join(root, "configuration.yml"), YAML.dump(
-        "agents" => [{"name" => "definitely-not-an-agent", "installer" => "echo AGENT-RAN"}],
-        "executables" => [{"name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN"}],
-        "sources" => []
-      ))
+                                                         "agents" => [{ "name" => "definitely-not-an-agent", "installer" => "echo AGENT-RAN" }],
+                                                         "executables" => [{ "name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN" }],
+                                                         "sources" => []
+                                                       ))
 
       output, status = install
       aggregate_failures do
         expect(status).to be_success
-        expect(output).to match(/AGENT-RAN.*EXE-RAN.*src\/skills/m)
+        expect(output).to match(%r{AGENT-RAN.*EXE-RAN.*src/skills}m)
       end
     end
 
     it "leaves an entry that is already here alone" do
       File.write(File.join(root, "configuration.yml"), YAML.dump(
-        "agents" => [{"name" => "sh", "installer" => "echo SHOULD-NOT-RUN"}], "sources" => []
-      ))
+                                                         "agents" => [{ "name" => "sh", "installer" => "echo SHOULD-NOT-RUN" }], "sources" => []
+                                                       ))
 
       expect(install.first).not_to include("SHOULD-NOT-RUN")
     end
@@ -980,10 +983,10 @@ RSpec.describe "scripts/install-sources" do
   describe "--no-executables" do
     it "runs no agent or executable installer" do
       File.write(File.join(root, "configuration.yml"), YAML.dump(
-        "agents" => [{"name" => "definitely-not-an-agent", "installer" => "echo AGENT-RAN"}],
-        "executables" => [{"name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN"}],
-        "sources" => []
-      ))
+                                                         "agents" => [{ "name" => "definitely-not-an-agent", "installer" => "echo AGENT-RAN" }],
+                                                         "executables" => [{ "name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN" }],
+                                                         "sources" => []
+                                                       ))
 
       output, status = install("--no-executables")
       aggregate_failures do
@@ -996,8 +999,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "does not run a command source, and keeps what it installed before" do
       tally = File.join(tmp, "runs")
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], tally: tally)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], tally: tally) }])
       install
       FileUtils.rm_rf(File.join(root, ".sources", "cmd"))
 
@@ -1011,8 +1014,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "still installs what a command source already left behind" do
       tally = File.join(tmp, "runs")
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], tally: tally)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], tally: tally) }])
       install
 
       install("--no-executables")
@@ -1021,8 +1024,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "keeps a command source's output when --force wipes .sources" do
       tally = File.join(tmp, "runs")
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], tally: tally)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], tally: tally) }])
       install
 
       install("-f", "--no-executables")
@@ -1035,7 +1038,7 @@ RSpec.describe "scripts/install-sources" do
     end
 
     it "refuses a verb even when its block is empty" do
-      File.write(File.join(root, "configuration.yml"), YAML.dump("agents" => [{"name" => "sh"}]))
+      File.write(File.join(root, "configuration.yml"), YAML.dump("agents" => [{ "name" => "sh" }]))
 
       output, status = install("--no-executables", "executables", "install")
       aggregate_failures do
@@ -1046,8 +1049,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "refuses the install and update verbs" do
       File.write(File.join(root, "configuration.yml"), YAML.dump(
-        "executables" => [{"name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN"}]
-      ))
+                                                         "executables" => [{ "name" => "definitely-not-a-binary", "installer" => "echo EXE-RAN" }]
+                                                       ))
 
       output, status = install("--no-executables", "executables", "install")
       aggregate_failures do
@@ -1056,18 +1059,19 @@ RSpec.describe "scripts/install-sources" do
       end
     end
   end
+
   describe "agent targeting" do
     def write_config_with_agents(agents, sources)
       File.write(File.join(root, "configuration.yml"),
-        YAML.dump("agents" => agents, "sources" => sources))
+                 YAML.dump("agents" => agents, "sources" => sources))
     end
 
-    let(:agents) { [{"name" => "claude"}, {"name" => "codex"}] }
+    let(:agents) { [{ "name" => "claude" }, { "name" => "codex" }] }
 
     it "installs a source aimed at an agent this machine is configured for" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills", "agents" => ["claude"]}])
+                               [{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills", "agents" => ["claude"] }])
 
       install
       expect(installed_skills).to eq(%w[alpha])
@@ -1076,7 +1080,7 @@ RSpec.describe "scripts/install-sources" do
     it "skips one aimed at an agent that is neither installed nor listed, and says which" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills", "agents" => ["kiro"]}])
+                               [{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills", "agents" => ["kiro"] }])
 
       output, status = install
       aggregate_failures do
@@ -1088,7 +1092,7 @@ RSpec.describe "scripts/install-sources" do
 
     it "takes back what it installed when the targeting later excludes it" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      source = {"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills"}
+      source = { "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills" }
 
       write_config_with_agents(agents, [source])
       install
@@ -1102,8 +1106,8 @@ RSpec.describe "scripts/install-sources" do
     it "installs when exclude_agents leaves somebody who would read it" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-          "exclude_agents" => ["codex"]}])
+                               [{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                                  "exclude_agents" => ["codex"] }])
 
       install
       expect(installed_skills).to eq(%w[alpha])
@@ -1112,16 +1116,16 @@ RSpec.describe "scripts/install-sources" do
     it "skips when exclude_agents names every agent there is" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-          "exclude_agents" => %w[claude codex]}])
+                               [{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                                  "exclude_agents" => %w[claude codex] }])
 
       expect(install.first).to include("excluded from claude, codex")
     end
 
     it "ignores targeting entirely when nothing declares any agents" do
       repo = upstream(File.join(tmp, "up"), %w[alpha])
-      write_config([{"name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
-                     "agents" => ["kiro"]}])
+      write_config([{ "name" => "up", "type" => "skills", "repo" => repo, "path" => "skills",
+                      "agents" => ["kiro"] }])
 
       install
       expect(installed_skills).to eq(%w[alpha])
@@ -1129,8 +1133,8 @@ RSpec.describe "scripts/install-sources" do
 
     it "refuses a source that both names and excludes agents" do
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git",
-          "agents" => ["claude"], "exclude_agents" => ["codex"]}])
+                               [{ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git",
+                                  "agents" => ["claude"], "exclude_agents" => ["codex"] }])
 
       output, status = install
       aggregate_failures do
@@ -1141,7 +1145,7 @@ RSpec.describe "scripts/install-sources" do
 
     it "refuses agents written as anything but a list of names" do
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => "claude"}])
+                               [{ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => "claude" }])
 
       output, status = install
       aggregate_failures do
@@ -1152,7 +1156,7 @@ RSpec.describe "scripts/install-sources" do
 
     it "refuses an empty agents list rather than reading it as none" do
       write_config_with_agents(agents,
-        [{"name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => []}])
+                               [{ "name" => "up", "type" => "skills", "repo" => "git@example.com:x.git", "agents" => [] }])
 
       output, status = install
       aggregate_failures do
@@ -1161,6 +1165,7 @@ RSpec.describe "scripts/install-sources" do
       end
     end
   end
+
   # A repository that files its skills as `<thing>/skills/SKILL.md` rather than
   # `<thing>/skills/<name>/SKILL.md` gives every one of them the same basename,
   # and the fan-out names a skill after its directory. Real repositories do
@@ -1175,8 +1180,8 @@ RSpec.describe "scripts/install-sources" do
       git(dir, "init", "-q", "-b", "main")
       git(dir, "add", "-A")
       git(dir, "-c", "user.email=alan.turing@manchester.edu", "-c", "user.name=Alan Turing",
-        "-c", "commit.gpgsign=false", "commit", "-qm", "seed")
-      write_config([{"name" => "up", "type" => "skills", "repo" => dir}])
+          "-c", "commit.gpgsign=false", "commit", "-qm", "seed")
+      write_config([{ "name" => "up", "type" => "skills", "repo" => dir }])
 
       output, status = install
       aggregate_failures do
@@ -1186,14 +1191,15 @@ RSpec.describe "scripts/install-sources" do
       end
     end
   end
+
   # `npx skills add` writes .claude/; Braintrust's `bt setup skills` writes
   # .agents/ even when told --agent claude. Both are real, so both are looked
   # for, and a command source is not required to know which convention its
   # installer follows.
   describe "a command that writes somewhere other than .claude" do
     it "adopts what it left under .agents" do
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], root: ".agents")}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], root: ".agents") }])
 
       install
       expect(installed_skills).to eq(%w[alpha])
@@ -1211,8 +1217,8 @@ RSpec.describe "scripts/install-sources" do
       # repository of its own, the installer walks up and lands here.
       git(root, "init", "-q", "-b", "main")
 
-      write_config([{"name" => "cmd", "type" => "command",
-                     "install" => installer(skills: %w[alpha], at_git_root: true)}])
+      write_config([{ "name" => "cmd", "type" => "command",
+                      "install" => installer(skills: %w[alpha], at_git_root: true) }])
 
       install
       aggregate_failures do

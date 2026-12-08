@@ -24,26 +24,26 @@ ______________________________________________________________________
 ## Customizing Configuration
 
 > [!IMPORTANT]
-> **Your configuration lives in your home directory, not in this checkout.** Run `bin/config` before anything else. The installer reads the first of these that exists:
+> **Your configuration lives in your home directory, not in this checkout.** Run `exe/agent-sync-config` before anything else. The installer reads the first of these that exists:
 >
-> 1. `~/.local/config/openlanes-configuration.yml` (what `bin/config` creates)
+> 1. `~/.local/config/openlanes-configuration.yml` (what `exe/agent-sync-config` creates)
 > 1. `~/.openlanes-configuration.yml`
 > 1. `configuration.yml` in this checkout (legacy; still read when neither home file exists)
 >
-> A home file outlives any clone or worktree, so every checkout on the machine installs the same list. When a home file shadows a `configuration.yml` sitting in the checkout, `scripts/install-sources` says `reading ~/…`, and the checkout's file is ignored.
+> A home file outlives any clone or worktree, so every checkout on the machine installs the same list. When a home file shadows a `configuration.yml` sitting in the checkout, `exe/install-sources` says `reading ~/…`, and the checkout's file is ignored.
 
 ```bash
-bin/config                          # create ~/.local/config/openlanes-configuration.yml and edit it
-bin/config --overwrite              # start it over; the old file is backed up to a temp directory first
-scripts/install-sources check       # validate whichever file the installer would read
+exe/agent-sync-config                          # create ~/.local/config/openlanes-configuration.yml and edit it
+exe/agent-sync-config --overwrite              # start it over; the old file is backed up to a temp directory first
+exe/install-sources check       # validate whichever file the installer would read
 ```
 
-What `bin/config` does:
+What `exe/agent-sync-config` does:
 
 - **Exits 0 and changes nothing** when `~/.local/config/openlanes-configuration.yml` or `~/.openlanes-configuration.yml` already exists.
 - Otherwise **creates `~/.local/config/openlanes-configuration.yml`**, copied from the checkout's `configuration.yml` when there is one (so the list you already install carries over), and from [`configuration.example.yml`](https://github.com/kigster/agent-sync/blob/main/configuration.example.yml) when there is not. The checkout's `configuration.yml` is left in place, but no longer read.
 - **Waits for a keypress** (no Enter needed; Ctrl-C aborts and keeps the new file), then opens the file: on macOS it opens the folder in Finder and the file in `$EDITOR`, or with `open` when `$EDITOR` is unset; elsewhere it uses `$EDITOR`, or opens the folder when `$EDITOR` is unset.
-- **Validates every save** with `scripts/install-sources check`, and reopens the file until it passes. `check` catches YAML syntax errors as well as misspelled keys, unknown source types and bad filters: the same rules `install` enforces.
+- **Validates every save** with `exe/install-sources check`, and reopens the file until it passes. `check` catches YAML syntax errors as well as misspelled keys, unknown source types and bad filters: the same rules `install` enforces.
 - Without a terminal (cron, CI, an agent harness) it creates the file and stops, without opening an editor.
 - `--overwrite` is the only path that replaces an existing home file, and it always backs that file up first.
 
@@ -67,7 +67,7 @@ The configuration file defines what skills and plugins are going to get installe
 gem install openlanes agent-lock llm-evals
 
 # create and edit ~/.local/config/openlanes-configuration.yml
-bin/config
+exe/agent-sync-config
 
 # now install these skills and plugins
 bin/install
@@ -142,7 +142,7 @@ A folder already in `~/.agents` is compared item by item. A skill, command or pl
 
 Three steps, and the checkout is none of them.
 
-1. scripts/install-sources assembles skills/ and plugins/ in the checkout from configuration.yml. They are generated: nothing under either is committed, so on a fresh clone neither exists until this has run.
+1. exe/install-sources assembles skills/ and plugins/ in the checkout from configuration.yml. They are generated: nothing under either is committed, so on a fresh clone neither exists until this has run.
 
 1. this copies the result into ~/.agents with every symlink resolved, so ~/.agents holds real files and the checkout can then be moved, renamed or deleted without anything dangling.
 
@@ -158,7 +158,7 @@ The trade this makes, deliberately: editing src/skills/foo no longer shows up in
 
 There are three granular steps that you can run independently, or you can skip to the next section and insetall all at once.
 
-1. `scripts/install-sources` assembles `skills/` and `plugins/` in the checkout from `configuration.yml`. Both are **generated** — nothing under either is committed, so a fresh clone has neither until this has run.
+1. `exe/install-sources` assembles `skills/` and `plugins/` in the checkout from `configuration.yml`. Both are **generated** — nothing under either is committed, so a fresh clone has neither until this has run.
 1. `bin/install` copies the result into `~/.agents` with every symlink resolved, so it holds real files and the checkout can afterwards be moved, renamed or deleted with nothing left dangling.
 1. `bin/setup` links `~/.agents` into `~/.claude`, so that there is no duplication.
 
@@ -172,19 +172,19 @@ The trade, deliberately: an edit to `src/skills/foo` reaches `~/.claude` only wh
 
 ### Configuring what gets installed
 
-The configuration is per machine, because which skills and which coding agents a machine should have is a property of that machine. It lives in `~/.local/config/openlanes-configuration.yml`, which `bin/config` creates (see [Customizing Configuration](#customizing-configuration) for the full lookup order). If you skip `bin/config` and no home file exists, a first `scripts/install-sources` run falls back to the old behaviour: it copies `configuration.example.yml` to a git-ignored `configuration.yml` in the checkout and stops, so you get to read it before it installs anything.
+The configuration is per machine, because which skills and which coding agents a machine should have is a property of that machine. It lives in `~/.local/config/openlanes-configuration.yml`, which `exe/agent-sync-config` creates (see [Customizing Configuration](#customizing-configuration) for the full lookup order). If you skip `exe/agent-sync-config` and no home file exists, a first `exe/install-sources` run falls back to the old behaviour: it copies `configuration.example.yml` to a git-ignored `configuration.yml` in the checkout and stops, so you get to read it before it installs anything.
 
 It has two top-level keys. `agents:` names the coding agents themselves and the vendor's own install line for each:
 
 ```bash
 # which are configured, and which are on PATH
-scripts/install-sources agents            
+exe/install-sources agents            
 
 # install the ones that are missing
-scripts/install-sources agents install    
+exe/install-sources agents install    
 
 # run each entry's update: line, for the ones already here
-scripts/install-sources agents update     
+exe/install-sources agents update     
 ```
 
 `executables:` is the same block for everything else that should be on PATH, and takes the same three verbs. An entry's `update:` is the vendor's own line for bringing it up to date; it runs only when asked for by name, never as part of a sync.
@@ -213,7 +213,7 @@ Filters are matched against the name a thing installs as, not its path inside th
 bin/install --force            
 
 # wipe .sources and re-clone every source from scratch
-scripts/install-sources -f     
+exe/install-sources -f     
 
 # repoint symlinks that aim somewhere else
 bin/setup --force              
@@ -236,25 +236,25 @@ ______________________________________________________________________
 | `src/commands/`             | Slash commands that wrap `openlanes` with the right guardrails baked in                                                                                              |
 | `skills/`                   | Claude skills, **generated**, one directory per skill, symlinked into `~/.claude/skills/`                                                                            |
 | `plugins/`                  | External plugin bundles (e.g. `pstack`), also generated, not committed                                                                                               |
-| `configuration.example.yml` | Committed template that `bin/config` copies to `~/.local/config/openlanes-configuration.yml`, the list `scripts/install-sources` pulls `skills/` and `plugins/` from |
-| `bin/`                      | **Bash** executables, plus `bin/config` (plain Ruby). `setup` is a pure symlink reconciler                                                                           |
-| `scripts/`                  | **Ruby**: `install-sources`, which runs before there is a bundle to run it in                                                                                        |
+| `configuration.example.yml` | Committed template that `exe/agent-sync-config` copies to `~/.local/config/openlanes-configuration.yml`, the list `exe/install-sources` pulls `skills/` and `plugins/` from |
+| `bin/`                      | **Bash** executables, plus `exe/agent-sync-config` (plain Ruby). `setup` is a pure symlink reconciler                                                                           |
+| `exe/`                      | **Ruby**, the gem's executables: `install-sources`, `agent-sync-config`, `pr-review-labels`; standard library only |
 | `docs/`                     | Documentation for people rather than context for agents: runbooks, the coverage badge, usage notes                                                                   |
 |                             |                                                                                                                                                                      |
 
-Executables sit in three places, by what each needs in order to run. `bin/` holds shell, except `bin/config`, which is standard-library Ruby so it runs before a bundle exists; `scripts/` holds `install-sources`, the Ruby executable that must work before a bundle exists.
+Executables sit in two places. `bin/` holds shell. `exe/` holds the `agent-sync` gem's Ruby executables, which load only the standard library so they run before a bundle exists.
 
 `skills/` and `plugins/` are **not committed**. Both are entirely regenerable from `configuration.yml` plus `src/skills/` (which is committed, since it's this repo's own work). A skill that went stale with no way to tell where it came from was the exact problem `install-sources` exists to solve:
 
 ```bash
 # clone what's missing, update the rest
-scripts/install-sources          
+exe/install-sources          
 
 # wipe and re-clone every source fresh
-scripts/install-sources -f       
+exe/install-sources -f       
 
 # what's configured, and what's installed from where
-scripts/install-sources list     
+exe/install-sources list     
 ```
 
 Add a repo to `configuration.yml` instead of installing something by hand. `type: skills` treats every `SKILL.md`-rooted directory found (at any depth) as its own skill; `type: plugin` installs the whole thing into `plugins/<name>` and, if it carries its own `skills/`, fans those out individually too; `type: plugins` does that for every directory under `path`, which is how one entry takes several bundles out of one marketplace repository.
@@ -274,7 +274,7 @@ Tightening a filter takes skills back as well as adding them: the next run unlin
 
 ### Vendor neutrality
 
-`config/AGENTS.md`, `context/` and `scripts/` are portable — any agent that can read a file and run a command uses them. `skills/` is Anthropic's format and is only installed for Claude. `bin/setup` never replaces a real file or directory, so running it against an existing `~/.claude` is safe; it reports conflicts and skips them.
+`config/AGENTS.md`, `context/` and `exe/` are portable — any agent that can read a file and run a command uses them. `skills/` is Anthropic's format and is only installed for Claude. `bin/setup` never replaces a real file or directory, so running it against an existing `~/.claude` is safe; it reports conflicts and skips them.
 
 ______________________________________________________________________
 

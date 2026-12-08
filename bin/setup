@@ -19,7 +19,7 @@
 # It is a RECONCILER, not an installer: run it as often as you like. Anything
 # already correct is reported and left alone, so the safe response to "did I
 # ever link that?" is to run it again. Pulling in external skills and plugins
-# is a separate, explicit step — `scripts/install-sources` — precisely
+# is a separate, explicit step — `exe/install-sources` — precisely
 # because that one does network I/O and writes into `skills/`/`plugins/`;
 # this script only ever links what is already there.
 #
@@ -68,7 +68,7 @@ CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 # as a shared folder. `src` holds what this repo writes itself, and reaches an
 # agent only after `install-sources` folds it into `skills/` — that is what
 # gets linked out, not the source it was built from.
-SKIP_DIRS=(scripts workflow coverage docs tmp vendor node_modules config src skills-temporary)
+SKIP_DIRS=(exe lib spec workflow coverage docs tmp vendor node_modules config src skills-temporary)
 
 # Folders that exist as real directories in ~/.claude and hold one link per
 # child rather than a single link for the whole folder.
@@ -326,7 +326,7 @@ if [[ $conflicts -gt 0 ]]; then
 fi
 
 say ""
-say "  ${c_dim}New machine, or skills feeling stale? scripts/install-sources -f${c_reset}"
+say "  ${c_dim}New machine, or skills feeling stale? exe/install-sources -f${c_reset}"
 
 say ""
 

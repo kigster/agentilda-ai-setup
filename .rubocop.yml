@@ -1,0 +1,48 @@
+inherit_from:
+  - https://relaxed.ruby.style/rubocop.yml
+  - .rubocop_todo.yml
+
+plugins:
+  - rubocop-rake
+  - rubocop-rspec
+
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.2
+  SuggestExtensions: false
+  Exclude:
+    - "pkg/**/*"
+    - "tmp/**/*"
+    - "vendor/**/*"
+    - "coverage/**/*"
+    - "plugins/**/*"
+    - "plugins-disabled/**/*"
+    - "skills/**/*"
+    - "src/skills/**/*"
+    - ".sources/**/*"
+    - "workflow/**/*"
+    - "bin/pr-review-labels" # a link to exe/pr-review-labels
+    - "bin/config" # a link to exe/agent-sync-config
+
+# pr-review-labels is copied alone into ~/.agents/bin and run by macOS's
+# /usr/bin/ruby 2.6: no hash shorthand, no endless methods, and Struct needs
+# keyword_init.
+Style/HashSyntax:
+  Exclude:
+    - "exe/pr-review-labels"
+Style/RedundantStructKeywordInit:
+  Exclude:
+    - "exe/pr-review-labels"
+Style/ArgumentsForwarding:
+  Exclude:
+    - "exe/pr-review-labels"
+
+# Every string in this repo is double-quoted (relaxed.ruby.style leaves
+# Style/StringLiterals off); quotes inside an interpolation match the rest.
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Named after the gem, so `require "agent-sync"` and Bundler.require work.
+Naming/FileName:
+  Exclude:
+    - "lib/agent-sync.rb"

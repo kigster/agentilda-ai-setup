@@ -32,17 +32,17 @@ RSpec.describe "bin/install" do
     write(root, "context/about.md", "# reference\n")
     write(root, "src/skills/create-plan/SKILL.md", "---\nname: create-plan\n---\n")
     # bin/ holds a link to the script, as the real checkout does.
-    write(root, "scripts/pr-review-labels", "#!/usr/bin/env ruby\n")
-    FileUtils.chmod(0o755, File.join(root, "scripts", "pr-review-labels"))
-    FileUtils.ln_sf("../scripts/pr-review-labels", File.join(root, "bin", "pr-review-labels"))
+    write(root, "exe/pr-review-labels", "#!/usr/bin/env ruby\n")
+    FileUtils.chmod(0o755, File.join(root, "exe", "pr-review-labels"))
+    FileUtils.ln_sf("../exe/pr-review-labels", File.join(root, "bin", "pr-review-labels"))
     root
   end
 
-  # Stands in for scripts/install-sources, which bin/install runs before it
+  # Stands in for exe/install-sources, which bin/install runs before it
   # copies anything. It builds skills/ as a link into src/skills, which is what
   # the real one does and the reason the copy resolves links.
   def stub_install_sources(root, builds:, installer:)
-    path = File.join(root, "scripts", "install-sources")
+    path = File.join(root, "exe", "install-sources")
     FileUtils.mkdir_p(File.dirname(path))
     body = +"#!/usr/bin/env bash\necho 'stand-in install-sources ran' >&2\n"
     body << "exit 3\n" if installer == :fails
@@ -67,9 +67,9 @@ RSpec.describe "bin/install" do
   end
 
   # @return [Array(String, Process::Status)] output and status
-  def install(*args, root: checkout, env: {})
-    env = {"HOME" => home, "NO_COLOR" => "1"}.merge(env)
-    out, err, status = Open3.capture3(env, File.join(root, "bin", "install"), *args)
+  def install(*, root: checkout, env: {})
+    env = { "HOME" => home, "NO_COLOR" => "1" }.merge(env)
+    out, err, status = Open3.capture3(env, File.join(root, "bin", "install"), *)
     [out + err, status]
   end
 
@@ -102,7 +102,7 @@ RSpec.describe "bin/install" do
       end
     end
 
-    it "puts scripts/pr-review-labels on PATH as a real file, still executable" do
+    it "puts exe/pr-review-labels on PATH as a real file, still executable" do
       install
       installed = File.join(agents_dir, "bin", "pr-review-labels")
 
@@ -252,7 +252,7 @@ RSpec.describe "bin/install" do
     it "says nothing when it already is" do
       path = "#{agents_dir}/bin:#{ENV.fetch("PATH")}"
 
-      output, _status = install(env: {"PATH" => path})
+      output, _status = install(env: { "PATH" => path })
 
       expect(output).not_to include("Not on PATH")
     end
@@ -403,8 +403,8 @@ RSpec.describe "bin/install" do
       # under one home cannot reach into another — which is what makes running
       # this against a throwaway home a real test rather than a hopeful one.
       written = Dir.glob(File.join(home, "**/*"), File::FNM_DOTMATCH)
-        .select { |f| File.symlink?(f) }
-        .map { |f| File.readlink(f) }
+                   .select { |f| File.symlink?(f) }
+                   .map { |f| File.readlink(f) }
 
       aggregate_failures do
         expect(written).not_to be_empty
@@ -413,6 +413,7 @@ RSpec.describe "bin/install" do
       end
     end
   end
+
   # skills/ and plugins/ are generated from configuration.yml and nothing under
   # either is committed, so on a fresh clone neither exists until the build has
   # run. Copying regardless is how you get an installed tree with no skills in
@@ -442,7 +443,7 @@ RSpec.describe "bin/install" do
   describe "--no-executables" do
     it "hands the flag to the build" do
       root = checkout
-      File.open(File.join(root, "scripts", "install-sources"), "a") { |f| f.puts 'echo "build args: $*" >&2' }
+      File.open(File.join(root, "exe", "install-sources"), "a") { |f| f.puts 'echo "build args: $*" >&2' }
 
       output, _status = install("--no-executables", "--no-setup", root:)
 
@@ -484,7 +485,7 @@ RSpec.describe "bin/install" do
 
     it "skips the build under --no-sources, for a checkout already built" do
       root = checkout
-      install(root:)                      # builds, so skills/ is there afterwards
+      install(root:) # builds, so skills/ is there afterwards
       FileUtils.rm_rf(agents_dir)
       FileUtils.rm_rf(claude_dir)
 

@@ -13,17 +13,17 @@ PrReviewLabelsRun = Struct.new(:out, :err, :code)
 
 # Every label the script knows, for a repository that already has them all.
 LABEL_NAMES = %w[review-in-progress review-approved review-passed review-ok-not-perfect review-rejected
-  review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this].freeze
+                 review-opsec-ok review-opsec-issue low-risk-ai-mergeable human-should-merge-this].freeze
 
-# `scripts/pr-review-labels` is a standalone executable, so it is tested the way
+# `exe/pr-review-labels` is a standalone executable, so it is tested the way
 # it is used: run as a process, against a fake `gh` first on PATH. The fake keeps
 # the repository's and the pull request's labels in a JSON file, applies the
 # label commands to them, and records every call, so each example can read back
 # what the script did. Nothing here reaches GitHub.
-RSpec.describe "scripts/pr-review-labels" do
+RSpec.describe "exe/pr-review-labels" do
   subject(:result) { invoke(*argv) }
 
-  let(:script) { File.expand_path("../scripts/pr-review-labels", __dir__) }
+  let(:script) { File.expand_path("../exe/pr-review-labels", __dir__) }
   let(:url) { "https://github.com/acme/widgets/pull/7" }
   let(:repo_labels) { [] }
   let(:pr_labels) { [] }
@@ -77,7 +77,7 @@ RSpec.describe "scripts/pr-review-labels" do
     File.write(File.join(tmp, "bin", "gh"), fake_gh)
     File.chmod(0o755, File.join(tmp, "bin", "gh"))
     File.write(state_path, JSON.dump("repo" => repo_labels, "pr" => pr_labels, "calls" => [], "fail" => gh_fails,
-      "garbage" => gh_garbage))
+                                     "garbage" => gh_garbage))
   end
 
   after { FileUtils.rm_rf(tmp) }
@@ -87,11 +87,11 @@ RSpec.describe "scripts/pr-review-labels" do
   #
   # @param args [Array<String>] the script's arguments
   # @return [PrReviewLabelsRun]
-  def invoke(*args)
+  def invoke(*)
     unbundled = %w[RUBYOPT RUBYLIB BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_SETUP BUNDLER_VERSION GEM_HOME GEM_PATH]
-      .map { |name| [name, nil] }.to_h
+                .map { |name| [name, nil] }.to_h
     env = unbundled.merge("PATH" => "#{tmp}/bin:#{ENV.fetch("PATH")}", "FAKE_GH_STATE" => state_path).merge(extra_env)
-    out, err, status = Open3.capture3(env, ruby, script, *args)
+    out, err, status = Open3.capture3(env, ruby, script, *)
     PrReviewLabelsRun.new(out: out, err: err, code: status.exitstatus)
   end
 
@@ -105,7 +105,7 @@ RSpec.describe "scripts/pr-review-labels" do
 
     it "creates the label with its colour and description" do
       expect(created).to eq([["label", "create", "review-in-progress", "--repo", "acme/widgets", "--color", "FFBE20",
-        "--description", "A reviewer has started and has not reached a verdict yet"]])
+                              "--description", "A reviewer has started and has not reached a verdict yet"]])
     end
 
     it { expect(labels_after).to eq(["review-in-progress"]) }
@@ -210,10 +210,10 @@ RSpec.describe "scripts/pr-review-labels" do
 
     it "prints the commands that would change labels, each one ready to paste into a shell" do
       expect(result.out.lines.map { |line| Shellwords.split(line) }).to eq([
-        ["gh", "label", "create", "review-rejected", "--repo", "acme/widgets", "--color", "b60205",
-          "--description", "The review has an open 🔴, 🛑 or 🚫"],
-        %w[gh pr edit 7 --repo acme/widgets --add-label review-rejected --remove-label review-in-progress]
-      ])
+                                                                             ["gh", "label", "create", "review-rejected", "--repo", "acme/widgets", "--color", "b60205",
+                                                                              "--description", "The review has an open 🔴, 🛑 or 🚫"],
+                                                                             %w[gh pr edit 7 --repo acme/widgets --add-label review-rejected --remove-label review-in-progress]
+                                                                           ])
     end
 
     it "changes nothing" do
@@ -291,7 +291,7 @@ RSpec.describe "scripts/pr-review-labels" do
 
   context "when gh is not installed" do
     let(:argv) { [url, "start"] }
-    let(:extra_env) { {"PATH" => File.join(tmp, "nowhere")} }
+    let(:extra_env) { { "PATH" => File.join(tmp, "nowhere") } }
 
     its(:code) { is_expected.to eq(1) }
     its(:err) { is_expected.to include("gh is not on PATH") }
@@ -299,7 +299,7 @@ RSpec.describe "scripts/pr-review-labels" do
 
   context "with a stale GH_TOKEN in the environment" do
     let(:argv) { [url, "start"] }
-    let(:extra_env) { {"GH_TOKEN" => "stale"} }
+    let(:extra_env) { { "GH_TOKEN" => "stale" } }
 
     before { result }
 

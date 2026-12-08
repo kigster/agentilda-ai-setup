@@ -40,7 +40,7 @@ Everything else currently sitting in `skills/` (well over a hundred entries,
 mostly SEO/marketing/product-design skills) shows **zero** invocations in
 local history. That's not proof they're worthless — a skill earns its keep by
 existing for the one time it's needed — but it is the honest answer to "which
-have I actually reached for," and the input `scripts/install-sources` needs
+have I actually reached for," and the input `exe/install-sources` needs
 to eventually prune or re-source deliberately rather than by hand.
 
 ## Regenerating this

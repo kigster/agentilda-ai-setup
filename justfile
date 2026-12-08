@@ -2,7 +2,7 @@
 set shell := ["bash", "-c"]
 
 repo    := 'git@github.com:kigster/agent-sync'
-version := `cat VERSION | tr -d '\n'`
+version := `ruby -r ./lib/agent/sync/version -e 'print Agent::Sync::VERSION'`
 
 # The `-` matters: `rbenv init bash` prints human instructions ("skipping
 # ~/.bash_login: already configured"), which eval then tries to run, and the
@@ -11,11 +11,11 @@ version := `cat VERSION | tr -d '\n'`
 rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 
 # The openlanes gem used to live in workflow/ and now comes from rubygems, so
-# what is left here, scripts/ and spec/, is linted and tested from the root
+# what is left here, lib/, exe/ and spec/, is linted and tested from the root
 # against the one Gemfile. CircleCI runs the same two commands.
 #
-# This repo is linted with `standard`, not rubocop: the Gemfile says so, and
-# standard is rubocop with the arguing removed.
+# Linted with RuboCop on relaxed.ruby.style plus rubocop-rake and
+# rubocop-rspec; see .rubocop.yml.
 bundle := rbenv + 'BUNDLE_GEMFILE=Gemfile bundle exec '
 
 # The installed gem, not a checkout. bin/setup puts it there with
@@ -74,11 +74,11 @@ build: install
 
 # Lint
 lint:
-    {{ bundle }} standardrb
+    {{ bundle }} rubocop
 
 # Lint and reformat, then reformat markdown — pass --fix or paths as arguments
 format *args:
-    {{ bundle }} standardrb --fix {{ args }}
+    {{ bundle }} rubocop -a {{ args }}
     /usr/bin/find . -name '*.md' -not -path './coverage/*' -not -path './.git/*' \
         -exec mdformat --wrap no {} \; -print
 

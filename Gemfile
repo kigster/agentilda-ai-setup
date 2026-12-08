@@ -2,13 +2,14 @@
 
 source "https://rubygems.org"
 
-gem "rake"
-gem "yard"
-gem "colored2"
-gem "dupervisor"
+gemspec
 
 group :development do
-  gem "standard" # standard is rubocop with the arguing removed
+  gem "rake"
+  gem "rubocop", require: false
+  gem "rubocop-rake", require: false
+  gem "rubocop-rspec", require: false
+  gem "yard"
 end
 
 group :test do

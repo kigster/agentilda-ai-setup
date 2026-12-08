@@ -33,7 +33,6 @@ require "shellwords"
 
 # keyword_init: true is redundant from Ruby 3.2 on, but 2.6 needs it to build
 # these Structs from keywords at all.
-# rubocop:disable Style/RedundantStructKeywordInit
 
 # Review labels for GitHub pull requests: the label table, the rules that pick
 # which labels to add and remove, and the command line that applies them.
@@ -59,7 +58,7 @@ module PrReviewLabels
   # clears the ready-for-merge / do-not-merge pair these labels replace.
   GROUPS = {
     verdict: ["review-in-progress", "review-approved", "review-passed", "review-ok-not-perfect", "review-rejected",
-      "ready for merge", "do not merge"].freeze,
+              "ready for merge", "do not merge"].freeze,
     opsec: ["review-opsec-ok", "review-opsec-issue"].freeze,
     risk: ["low-risk-ai-mergeable", "human-should-merge-this"].freeze
   }.freeze
@@ -136,7 +135,7 @@ module PrReviewLabels
         remove -= blocking
       elsif !blocking.empty? && !clear_blocking && !BLOCKING.include?(name) # a blocking label for a blocking one keeps the block
         raise Blocked, "#{blocking.join(", ")} is on the pull request and may be another reviewer's. " \
-          "Only the reviewer who put it there lifts it, once the fix is in: rerun with --clear-blocking."
+                       "Only the reviewer who put it there lifts it, once the fix is in: rerun with --clear-blocking."
       end
       Plan.new(add: LABELS.fetch(name), create: !in_repo.include?(name), remove: remove).freeze
     end
@@ -206,7 +205,7 @@ module PrReviewLabels
     # @return [String] standard output
     # @raise [GhError] when gh exits non-zero
     def run(*args)
-      stdout, stderr, status = Open3.capture3({"GH_TOKEN" => nil}, "gh", *args)
+      stdout, stderr, status = Open3.capture3({ "GH_TOKEN" => nil }, "gh", *args)
       raise GhError, "gh #{args.first(2).join(" ")} failed: #{stderr.strip}" unless status.success?
 
       stdout
@@ -294,7 +293,7 @@ module PrReviewLabels
     # @param argv [Array<String>]
     # @return [Hash{Symbol => Boolean}] :dry_run, :clear_blocking and :help
     def parse_options(argv)
-      options = {dry_run: false, clear_blocking: false, help: false}
+      options = { dry_run: false, clear_blocking: false, help: false }
       OptionParser.new do |o|
         o.on("-n", "--dry-run") { options[:dry_run] = true }
         o.on("--clear-blocking") { options[:clear_blocking] = true }
@@ -312,7 +311,7 @@ module PrReviewLabels
     # @return [void]
     def apply(github, action, value, options)
       plan = Rules.plan(action, value, on_pr: github.pr_labels, in_repo: github.repo_labels,
-        clear_blocking: options[:clear_blocking])
+                                       clear_blocking: options[:clear_blocking])
       github.create_label(plan.add) if plan.create
       github.edit_labels(add: plan.add.name, remove: plan.remove)
       out.puts(github.pr_labels.join(", ")) unless options[:dry_run]
@@ -322,4 +321,6 @@ end
 
 # rubocop:enable Style/RedundantStructKeywordInit
 
-exit(PrReviewLabels::CLI.start(ARGV)) if $PROGRAM_NAME == __FILE__
+# Compared by name, not path: a RubyGems binstub `load`s this file, so
+# $PROGRAM_NAME is the binstub, also called pr-review-labels.
+exit(PrReviewLabels::CLI.start(ARGV)) if File.basename($PROGRAM_NAME) == File.basename(__FILE__)

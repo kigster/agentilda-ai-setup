@@ -1,7 +1,7 @@
 version: 2.1
 
 executors:
-  # No database, no browser: the two scanners and RuboCop.
+  # No database, no browser: RSpec and RuboCop.
   ruby:
     docker:
       - image: cimg/ruby:4.0.6
@@ -57,7 +57,7 @@ jobs:
       # nothing to CircleCI's log renderer. Plain output; the offences are
       # identical.
       - run:
-          command: BUNDLE_GEMFILE=Gemfile bundle exec standardrb
+          command: bundle exec rubocop
           name: Lint code for consistent style
 
   test:

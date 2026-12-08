@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/kigster/openlanes/configuration.schema.json",
   "title": "openlanes configuration",
-  "description": "What a machine should have: which coding agents, which other executables, and which skills and plugins to give them. Read by scripts/install-sources from configuration.yml.",
+  "description": "What a machine should have: which coding agents, which other executables, and which skills and plugins to give them. Read by exe/install-sources from configuration.yml.",
   "type": "object",
   "properties": {
     "agents": {

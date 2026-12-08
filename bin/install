@@ -36,7 +36,7 @@
 #
 #   Three steps, and the checkout is none of them.
 #
-#   1. scripts/install-sources assembles skills/ and plugins/ in the checkout
+#   1. exe/install-sources assembles skills/ and plugins/ in the checkout
 #      from configuration.yml. They are generated: nothing under either is
 #      committed, so on a fresh clone neither exists until this has run.
 #
@@ -241,8 +241,8 @@ if [[ $RUN_SOURCES -eq 1 ]]; then
   # --force is deliberately not passed on. Here it means "replace what is in
   # ~/.agents"; to install-sources it means "wipe .sources and re-clone every
   # source from scratch", which is a much bigger thing to do by implication.
-  # Run `scripts/install-sources -f` yourself when that is what you want.
-  if ! "$REPO_ROOT/scripts/install-sources" "${sources_args[@]+"${sources_args[@]}"}"; then
+  # Run `exe/install-sources -f` yourself when that is what you want.
+  if ! "$REPO_ROOT/exe/install-sources" "${sources_args[@]+"${sources_args[@]}"}"; then
     say ""
     bad "install-sources failed — nothing copied"
     exit 70
@@ -260,7 +260,7 @@ if [[ $DRY_RUN -eq 0 ]]; then
     bad "no $name/ to copy"
     say ""
     say "  ${c_yellow}$name/ is generated from configuration.yml, not committed, so a${c_reset}"
-    say "  ${c_yellow}fresh clone has none until scripts/install-sources builds it.${c_reset}"
+    say "  ${c_yellow}fresh clone has none until exe/install-sources builds it.${c_reset}"
     # The same three install-sources looks for, in its order.
     if [[ ! -f "$HOME/.local/config/openlanes-configuration.yml" &&
           ! -f "$HOME/.openlanes-configuration.yml" &&
