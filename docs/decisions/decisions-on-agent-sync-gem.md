@@ -34,7 +34,7 @@
 - YARD on every new module, class, method and attribute; `bundle exec yard stats --list-undoc` must not drop.
 - dry-rb first: dry-monads for results, dry-types/dry-schema for the configuration, dry-cli with one abstract base command holding the shared I/O helpers (results to STDOUT; `info` boxes, `warn`, `error` to STDERR).
 - Concurrency through concurrent-ruby; concurrent work displayed with spinners (`ui.multi_spinner`).
-- Specs use `let`/`let!`, never locals, and one-line `it { is_expected... }` and `its(...)` from rspec-its.
+- Specs (`ruby-rspec-conventions` skill): `subject` first, then `let`/`let!`; no local or instance variables; nested `describe 'when ...'` blocks that override one `let` each; one-line `it { is_expected.to ... }` and `its(:attr)` from rspec-its, at most one dot; `described_class`, never the constant; `instance_double` over `double`; `expect { }` only for raises and changes.
 - SimpleCov with `minimum_coverage 95`, enforced once specs run in-process (PR2).
 - `CHANGELOG.md` is generated with github_changelog_generator.
 
