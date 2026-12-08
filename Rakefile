@@ -28,6 +28,7 @@ task permissions: [:clean] do
   shell("find . -path ./.git -prune -o -type d -exec chmod o+rx,g+rx {} + -o -type f -exec chmod o+r,g+r {} +")
 end
 
+desc "Set permissions, then build the gem into pkg/"
 task build: :permissions
 
 YARD::Rake::YardocTask.new(:doc) do |t|
