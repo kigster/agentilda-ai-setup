@@ -1,0 +1,39 @@
+pre-commit:
+  parallel: true
+  jobs:
+    # One after the other: rubocop rewrites the staged Ruby files, and the
+    # specs should run against what is actually being committed.
+    - name: ruby
+      group:
+        piped: true
+        jobs:
+          - name: rubocop
+            glob: "**/*.{rb,rake,gemspec}"
+            # RuboCop honours AllCops/Exclude when it walks the tree itself,
+            # but ignores it for paths passed on the command line, which is
+            # what {staged_files} does. --force-exclusion restores it.
+            run: bundle exec rubocop -a --force-exclusion --format progress {staged_files}
+            stage_fixed: true
+
+          # Only the spec files in this commit; the whole suite belongs to
+          # `just test` and to CI. Git exports GIT_DIR and GIT_INDEX_FILE to
+          # its hooks, and a spec's `git init` in a temp directory then
+          # rewrote this repository's own .git/config (issue #51).
+          # spec_helper.rb drops them too; this is the second guard. The full
+          # path, because uv installs a ~/.local/bin/env shell script that
+          # shadows env(1), ignores its arguments and exits 0: the job then
+          # ran no specs at all and still reported success.
+          - name: rspec
+            glob: "spec/**/*_spec.rb"
+            run: /usr/bin/env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX bundle exec rspec --format progress {staged_files}
+
+    - name: gitleaks
+      # Scans only staged changes; a non-zero exit blocks the commit. Fails
+      # closed when gitleaks is missing, because the scan is mandatory.
+      run: |
+        if ! command -v gitleaks >/dev/null 2>&1; then
+          echo "gitleaks is not installed; secret scanning is required before committing."
+          echo "Install it:  brew install gitleaks"
+          exit 1
+        fi
+        gitleaks git --pre-commit --redact --staged --no-banner --
