@@ -19,7 +19,7 @@ invocations, then counting by name.
 | 4 | `grilling` | this repo — `skills/grilling` |
 | 4 | `resolving-merge-conflicts` | this repo — `skills/resolving-merge-conflicts` |
 | 3 | `github:create-pull-request` | plugin `github` |
-| 2 | `create-plan` | **`src/skills/create-plan`** |
+| 2 | `create-plan` | **`resources/skills/create-plan`** |
 | 2 | `frontend:clerk-cli` | plugin `frontend` |
 | 2 | `resend` | this repo — `skills/resend` |
 | 1 | `artifact-design` | this repo — `skills/artifact-design` |
@@ -29,7 +29,7 @@ invocations, then counting by name.
 | 1 | `landing-page-copy` | this repo — `skills/landing-page-copy` |
 | 1 | `marketing-skills:marketing-ideas` | plugin `marketing-skills` |
 | 1 | `mermaid-diagrams` | this repo — `skills/mermaid-diagrams` |
-| 1 | `postgres-schema` | **`src/skills/postgres-schema`** |
+| 1 | `postgres-schema` | **`resources/skills/postgres-schema`** |
 | 1 | `stripe:stripe-best-practices` | plugin `stripe` |
 
 18 distinct skills invoked at least once. Both `skills-mine/` skills
@@ -40,7 +40,7 @@ Everything else currently sitting in `skills/` (well over a hundred entries,
 mostly SEO/marketing/product-design skills) shows **zero** invocations in
 local history. That's not proof they're worthless — a skill earns its keep by
 existing for the one time it's needed — but it is the honest answer to "which
-have I actually reached for," and the input `exe/install-sources` needs
+have I actually reached for," and the input `agent-sync install` needs
 to eventually prune or re-source deliberately rather than by hand.
 
 ## Regenerating this
