@@ -40,12 +40,12 @@ RSpec.describe Agent::Sync::CLI::Install, type: :aruba do
     it { is_expected.to have_output(/would install gems/) }
   end
 
-  describe "when only commands are selected" do
-    let(:flags) { "--no-gems --no-setup --commands" }
+  describe "when only skills are selected" do
+    let(:flags) { "--no-sources --no-gems --no-setup --skills" }
 
     it { is_expected.to have_exit_status(0) }
-    it { expect(Dir).to exist(File.join(agents, "commands")) }
-    it { expect(File).not_to exist(File.join(agents, "skills")) }
+    it { expect(Dir).to exist(File.join(agents, "skills")) }
+    it { expect(File).not_to exist(File.join(agents, "context")) }
   end
 
   describe "when sources run and no configuration exists yet" do

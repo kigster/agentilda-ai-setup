@@ -10,17 +10,12 @@ version := `ruby -r ./lib/agent/sync/version -e 'print Agent::Sync::VERSION'`
 # the shell code that is meant to be eval'd.
 rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 
-# The openlanes gem used to live in workflow/ and now comes from rubygems, so
-# what is left here, lib/, exe/ and spec/, is linted and tested from the root
-# against the one Gemfile. CircleCI runs the same two commands.
+# lib/, exe/ and spec/ are linted and tested from the root against the one
+# Gemfile. CI runs the same two commands.
 #
 # Linted with RuboCop on relaxed.ruby.style plus rubocop-rake and
 # rubocop-rspec; see .rubocop.yml.
 bundle := rbenv + 'BUNDLE_GEMFILE=Gemfile bundle exec '
-
-# The installed gem, not a checkout. `agent-sync install` puts it there with
-# `gem install openlanes`, and `just install-gems` does the same by hand.
-tilda := rbenv + 'openlanes'
 
 [no-exit-message]
 recipes:
@@ -92,58 +87,6 @@ clean:
 # Run all lefthook pre-commit hooks
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
-
-# ---------------------------------------------------------------- openlanes
-
-# Create the next numbered plan folder: `just spec-create tax rule dsl`
-spec-create *words:
-    {{ tilda }} create {{ words }}
-
-# Create a retroactive plan in the gap after NNN: `just spec-retro 002 schedule k1`
-spec-retro after *words:
-    {{ tilda }} create --after {{ after }} {{ words }}
-
-# The status table: every plan, its state, and its pull requests
-spec-status *args:
-    {{ tilda }} list-plans {{ args }}
-
-# Write .plans/INDEX.md — every plan, its goal, PRs and documents
-spec-index *args:
-    {{ tilda }} index {{ args }}
-
-# Show which folder emojis disagree with their contents
-resync-dirs-check:
-    {{ tilda }} resync dirs
-
-# Rename folders so their emoji matches their contents
-resync-dirs:
-    {{ tilda }} resync dirs --commit
-
-# Show which pull request titles are missing an [NNN.MM] prefix
-resync-prs-check:
-    {{ tilda }} resync prs
-
-# Add the missing [NNN.MM] prefixes to pull request titles
-resync-prs:
-    {{ tilda }} resync prs --commit
-
-# Show what would be created in Linear: `just linear-check TAX`
-linear-check prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} {{ args }}
-
-# Create the Linear projects and issues: `just linear-import TAX`
-linear-import prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} --commit {{ args }}
-
-# Emit the same import as JSON, for the Linear MCP transport
-linear-json prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} --format json {{ args }}
-
-# Regenerate context/feature-building/openlanes.md from the state machine
-docs:
-    mkdir -p context/feature-building
-    {{ tilda }} docs --output context/feature-building/openlanes.md
-    mdformat --wrap no context/feature-building/openlanes.md
 
 # Tag v{{ version }}, publish the GH release, & refresh the Homebrew tap.
 release:

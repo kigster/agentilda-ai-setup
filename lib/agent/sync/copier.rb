@@ -23,7 +23,7 @@ module Agent
     #   Agent::Sync::Copier.new(paths: Agent::Sync::Paths.default, reporter: Agent::Sync::Reporter.new).call
     class Copier
       # The labels a run can be narrowed to.
-      SELECTABLE = %i[skills plugins commands].freeze
+      SELECTABLE = %i[skills plugins].freeze
 
       # @param paths [Paths]
       # @param reporter [Reporter]

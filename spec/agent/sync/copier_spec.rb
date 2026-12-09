@@ -32,7 +32,6 @@ RSpec.describe Agent::Sync::Copier do
   # copy resolves links.
   before do
     write(paths.resources, "config/AGENTS.md", "# instructions\n")
-    write(paths.resources, "commands/plan-run.md", "# a command\n")
     write(paths.resources, "context/about.md", "# reference\n")
     write(paths.resources, "bin/setup-worktree", "#!/usr/bin/env bash\n", mode: 0o755)
     write(gem_root, "exe/pr-review-labels", "#!/usr/bin/env ruby\n", mode: 0o755)
@@ -61,7 +60,7 @@ RSpec.describe Agent::Sync::Copier do
   def agents_file(path) = File.join(paths.agents, path)
 
   describe "a first install" do
-    its(:copied) { is_expected.to eq(6) }
+    its(:copied) { is_expected.to eq(5) }
     its(:existing) { is_expected.to eq(0) }
     its(:skipped) { is_expected.to eq(0) }
     its(:conflicts) { is_expected.to eq(0) }
@@ -72,7 +71,7 @@ RSpec.describe Agent::Sync::Copier do
       before { copier.call }
 
       it "flattens resources and the work dir into the layout Linker expects" do
-        expect(installed).to include("config/AGENTS.md", "commands/plan-run.md", "context/about.md",
+        expect(installed).to include("config/AGENTS.md", "context/about.md",
                                      "skills/create-plan/SKILL.md", "plugins/a-bundle/plugin.json",
                                      "bin/setup-worktree", "bin/pr-review-labels")
       end
@@ -107,7 +106,7 @@ RSpec.describe Agent::Sync::Copier do
 
       before { copier.call }
 
-      it { is_expected.to include("copied 6   already there 0   skipped 0   conflicts 0") }
+      it { is_expected.to include("copied 5   already there 0   skipped 0   conflicts 0") }
       it { is_expected.not_to include("Re-run with --force") }
     end
   end
@@ -120,7 +119,7 @@ RSpec.describe Agent::Sync::Copier do
     end
 
     its(:copied) { is_expected.to eq(0) }
-    its(:existing) { is_expected.to eq(6) }
+    its(:existing) { is_expected.to eq(5) }
     its(:conflicts) { is_expected.to eq(1) }
 
     describe "what it leaves alone" do
@@ -145,7 +144,7 @@ RSpec.describe Agent::Sync::Copier do
   describe "a second install that brings new items" do
     before do
       first_install
-      write(paths.resources, "commands/plan-new.md", "# another command\n")
+      write(paths.resources, "context/new.md", "# more context\n")
       write(paths.skills, "fresh-skill/SKILL.md", "---\nname: fresh-skill\n---\n")
     end
 
@@ -156,7 +155,7 @@ RSpec.describe Agent::Sync::Copier do
 
       before { copier.call }
 
-      it { is_expected.to include("commands/plan-new.md", "skills/fresh-skill/SKILL.md") }
+      it { is_expected.to include("context/new.md", "skills/fresh-skill/SKILL.md") }
     end
 
     describe "the report" do
@@ -164,9 +163,9 @@ RSpec.describe Agent::Sync::Copier do
 
       before { copier.call }
 
-      it { is_expected.to include("commands/plan-new.md new", "skills/fresh-skill new") }
-      it { is_expected.to include("commands 1 new, skipped 1 already there") }
-      it { is_expected.not_to include("commands/plan-run.md") }
+      it { is_expected.to include("context/new.md new", "skills/fresh-skill new") }
+      it { is_expected.to include("context 1 new, skipped 1 already there") }
+      it { is_expected.not_to include("context/about.md") }
     end
 
     describe "when it is a dry run" do
@@ -176,8 +175,8 @@ RSpec.describe Agent::Sync::Copier do
 
       before { copier.call }
 
-      it { is_expected.not_to include("commands/plan-new.md") }
-      it { expect(output).to include("commands/plan-new.md new") }
+      it { is_expected.not_to include("context/new.md") }
+      it { expect(output).to include("context/new.md new") }
     end
   end
 
@@ -189,7 +188,7 @@ RSpec.describe Agent::Sync::Copier do
       File.write(agents_file("context/about.md"), "edited by hand\n")
     end
 
-    its(:copied) { is_expected.to eq(6) }
+    its(:copied) { is_expected.to eq(5) }
     its(:existing) { is_expected.to eq(0) }
 
     describe "what it replaces" do
@@ -204,7 +203,7 @@ RSpec.describe Agent::Sync::Copier do
   describe "a dry run on a fresh machine" do
     let(:dry_run) { true }
 
-    its(:copied) { is_expected.to eq(6) }
+    its(:copied) { is_expected.to eq(5) }
 
     it "writes nothing at all" do
       expect { summary }.not_to(change { File.exist?(home) })
@@ -221,10 +220,10 @@ RSpec.describe Agent::Sync::Copier do
 
     before { copier.call }
 
-    describe "when only commands" do
-      let(:only) { %i[commands] }
+    describe "when only plugins" do
+      let(:only) { %i[plugins] }
 
-      it { is_expected.to eq(%w[commands]) }
+      it { is_expected.to eq(%w[plugins]) }
     end
 
     describe "when skills and plugins" do
@@ -233,12 +232,12 @@ RSpec.describe Agent::Sync::Copier do
       it { is_expected.to eq(%w[plugins skills]) }
     end
 
-    describe "when only commands and no skills were built" do
-      let(:only) { %i[commands] }
+    describe "when only plugins and no skills were built" do
+      let(:only) { %i[plugins] }
 
       before { FileUtils.rm_rf(paths.skills) }
 
-      it { is_expected.to eq(%w[commands]) }
+      it { is_expected.to eq(%w[plugins]) }
     end
   end
 
@@ -283,7 +282,7 @@ RSpec.describe Agent::Sync::Copier do
     before { FileUtils.rm_rf(paths.plugins) }
 
     its(:skipped) { is_expected.to eq(1) }
-    its(:copied) { is_expected.to eq(5) }
+    its(:copied) { is_expected.to eq(4) }
 
     it "warns that nothing builds one, rather than shrugging" do
       summary

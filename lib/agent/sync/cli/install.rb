@@ -20,16 +20,15 @@ module Agent
                              desc: "Run agent, executable and command installers (claude, npx, curl)"
         option :skills, type: :boolean, default: false, desc: "Copy only skills (combinable)"
         option :plugins, type: :boolean, default: false, desc: "Copy only plugins (combinable)"
-        option :commands, type: :boolean, default: false, desc: "Copy only commands (combinable)"
 
         example ["", "--dry-run", "--skills --no-executables", "--overwrite"]
 
         # @param options [Hash{Symbol => Boolean}] the flags above
         # @return [void]
         def call(**options)
-          only = %i[skills plugins commands].select { options[it] }
+          only = %i[skills plugins].select { options[it] }
           dry_run = options[:dry_run]
-          if assemble?(options, only) &&
+          if options[:sources] &&
              assemble(dry_run:, refetch: options[:refetch], executables: options[:executables]) == :seeded
             return
           end
@@ -40,14 +39,6 @@ module Agent
         end
 
         private
-
-        # Selecting only commands needs no build, since commands come from the
-        # gem itself rather than from any source.
-        #
-        # @param options [Hash{Symbol => Boolean}]
-        # @param only [Array<Symbol>]
-        # @return [Boolean]
-        def assemble?(options, only) = options[:sources] && (only.empty? || only.intersect?(%i[skills plugins]))
 
         # @param dry_run [Boolean]
         # @param overwrite [Boolean] repoint links that aim somewhere else

@@ -16,7 +16,6 @@ module Agent
         def for(paths)
           [
             Entry.new(label: "config/AGENTS.md", source: File.join(paths.resources, "config", "AGENTS.md")),
-            Entry.new(label: "commands", source: File.join(paths.resources, "commands")),
             Entry.new(label: "context", source: File.join(paths.resources, "context")),
             Entry.new(label: "skills", source: paths.skills, generated: true),
             Entry.new(label: "plugins", source: paths.plugins, generated: true),
