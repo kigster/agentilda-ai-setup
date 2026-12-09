@@ -33,6 +33,22 @@ module Agent
         # @return [Boolean] whether there is anything to install from
         def content? = File.directory?(content_dir)
 
+        # Whether the source's command has already run, and so is not run
+        # again until `-f` wipes staging.
+        #
+        # A command source has run once it has left something to adopt. A
+        # framework may leave nothing in its directory at all, installing
+        # elsewhere, so its directory existing is the only record there is; the
+        # fetcher removes that directory when the command fails, which keeps a
+        # failure from reading as done.
+        #
+        # @return [Boolean]
+        def ran?
+          return File.directory?(dir) if source.framework?
+
+          content? && !Dir.empty?(content_dir)
+        end
+
         # @return [String] where this source's loose skills are
         def skills_root = source.command? ? File.join(content_dir, "skills") : content_dir
 

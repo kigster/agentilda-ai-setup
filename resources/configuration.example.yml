@@ -47,6 +47,10 @@ executables:
     exists: command -V bt >/dev/null
     update: bt update && bt --version
 
+  - name: no-mistakes
+    installer: curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh
+    exists: command -V no-mistakes >/dev/null
+
   - name: lavish
     installer: npx skills add kunchenguid/lavish-axi --skill lavish; npm install -g lavish-axi; hash -r && lavish-axi setup plugin
 
@@ -103,8 +107,10 @@ sources:
     install: bt setup skills --local --agent claude --no-input --no-workflow
     adopt: [skills]
 
+  # Lives in ~/.local/share/agent-sync/.sources/firstmate/firstmate and ships projects through no-mistakes, listed under executables; agent-sync adopts nothing from it.
   - name: firstmate
     type: framework
+    install: git clone --depth 1 https://github.com/kunchenguid/firstmate firstmate
 
 
   # ---- recovered from the skills that used to be committed under skills/ ----

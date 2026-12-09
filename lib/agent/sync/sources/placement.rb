@@ -53,12 +53,16 @@ module Agent
           [OWN]
         end
 
+        # A framework is handled before anything looks for content, because it
+        # has none to look for: it installed itself wherever it pleased.
+        #
         # @param checkout [Checkout] a source that has just been fetched
         # @return [String, nil] the owner whose contents were enumerated in full, and so can be pruned against
         def place(checkout)
+          source = checkout.source
+          return adopt_nothing(source) if source.framework?
           return report_missing(checkout) unless checkout.content?
 
-          source = checkout.source
           case source.type
           when "skills" then place_skills(checkout)
           when "plugin" then bundles.copy(checkout.content_dir, source.name, source)
@@ -111,6 +115,21 @@ module Agent
           source = checkout.source
           fanout.link(source, fanout.find(checkout.skills_root), label: "command") if source.adopts?("skills") && File.directory?(checkout.skills_root)
           bundles.copy_all(checkout.plugins_root, source) if source.adopts?("plugins") && File.directory?(checkout.plugins_root)
+        end
+
+        # Said so the run accounts for every source it was given, even the one
+        # it takes nothing from.
+        #
+        # Its name comes back as fully enumerated, which it is: the set of what
+        # agent-sync took from it is empty, every time. A source that used to
+        # be `type: command` and became a framework therefore has its old links
+        # pruned, rather than left behind with nothing left to own them.
+        #
+        # @param source [Source]
+        # @return [String] the source's name
+        def adopt_nothing(source)
+          reporter.note("#{source.name}: installed by its own command; agent-sync adopts nothing from it")
+          source.name
         end
 
         # @param checkout [Checkout]

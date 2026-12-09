@@ -21,11 +21,11 @@ module Agent
       # @!attribute [r] type
       #   @return [String] one of {Vocabulary::TYPES}
       # @!attribute [r] repo
-      #   @return [String, nil] what to clone; nil for a command source
+      #   @return [String, nil] what to clone; nil for a command or framework source
       # @!attribute [r] path
       #   @return [String, nil] the directory inside the clone it installs from
       # @!attribute [r] install
-      #   @return [String, nil] the command line a command source runs
+      #   @return [String, nil] the command line a command or framework source runs
       # @!attribute [r] adopt
       #   @return [Array<String>] which of skills and plugins it hands over
       # @!attribute [r] skill_filters
@@ -63,8 +63,17 @@ module Agent
           nil
         end
 
-        # @return [Boolean]
+        # @return [Boolean] whether it adopts what its command writes
         def command? = type == "command"
+
+        # A framework runs its command exactly as a command source does, then
+        # adopts nothing: what it installs lives wherever it put it.
+        #
+        # @return [Boolean]
+        def framework? = type == "framework"
+
+        # @return [Boolean] whether it is fetched by running `install:` rather than by cloning
+        def runs? = Vocabulary::RUNNERS.include?(type)
 
         # @param what [String] "skills" or "plugins"
         # @return [Boolean]

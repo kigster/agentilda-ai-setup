@@ -19,6 +19,7 @@ module Agent
           type = hash.fetch("type")
           raise ConfigError, "#{name}: type: #{type.inspect} — expected #{Vocabulary::TYPES.join(", ")}" unless Vocabulary::TYPES.include?(type)
 
+          refuse_adoption_keys(hash, name) if type == "framework"
           plugins = rules(hash, name, "plugins")
           if plugins.any? && !Vocabulary::ADOPTERS.include?(type)
             raise ConfigError, "#{name}: include_plugins and exclude_plugins mean nothing on a type: #{type} source, " \
@@ -96,6 +97,22 @@ module Agent
           end
         end
 
+        # A framework installs wherever it pleases and agent-sync adopts nothing
+        # from it, so every key that narrows what a source hands over would be
+        # read by nobody. Refused by presence, a bare `path:` included, because
+        # the schema refuses by presence too and the two must agree.
+        #
+        # @param hash [Hash] the raw YAML entry
+        # @param name [String]
+        # @return [void]
+        # @raise [ConfigError] when the entry carries any of {Vocabulary::ADOPTION_KEYS}
+        def refuse_adoption_keys(hash, name)
+          present = hash.keys.map(&:to_s) & Vocabulary::ADOPTION_KEYS
+          return if present.empty?
+
+          raise ConfigError, "#{name}: a type: framework source adopts nothing, so #{present.join(", ")} would be ignored"
+        end
+
         # A source is fetched by cloning a repository or by running a command,
         # and never by both. Naming the wrong one for the type is a typo whose
         # quiet outcome is a key nobody reads, so it stops the run.
@@ -106,25 +123,28 @@ module Agent
         # @return [String, nil]
         # @raise [ConfigError]
         def origin(hash, name, type)
-          return hash.fetch("repo") unless type == "command"
-          raise ConfigError, "#{name}: a type: command source is fetched by `install:`, so `repo:` would be ignored" if hash["repo"]
+          return hash.fetch("repo") unless Vocabulary::RUNNERS.include?(type)
+          raise ConfigError, "#{name}: a type: #{type} source is fetched by `install:`, so `repo:` would be ignored" if hash["repo"]
 
           nil
         end
 
+        # The command line a command or framework source runs. Both need one,
+        # and a source that clones has no use for one.
+        #
         # @param hash [Hash]
         # @param name [String]
         # @param type [String]
-        # @return [String, nil]
-        # @raise [ConfigError]
+        # @return [String, nil] nil for a source that clones
+        # @raise [ConfigError] when a runner has none, or a cloner names one
         def command_for(hash, name, type)
           value = hash["install"]
-          unless type == "command"
-            raise ConfigError, "#{name}: `install:` only runs on a type: command source, and this is type: #{type}" if value
+          unless Vocabulary::RUNNERS.include?(type)
+            raise ConfigError, "#{name}: `install:` only runs on a type: command or framework source, and this is type: #{type}" if value
 
             return nil
           end
-          raise ConfigError, "#{name}: type: command needs an `install:` command to run" if value.to_s.strip.empty?
+          raise ConfigError, "#{name}: type: #{type} needs an `install:` command to run" if value.to_s.strip.empty?
           raise ConfigError, "#{name}: install: must be a command line, got #{value.inspect}" unless value.is_a?(String)
 
           value

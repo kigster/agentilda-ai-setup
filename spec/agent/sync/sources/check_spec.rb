@@ -101,7 +101,15 @@ RSpec.describe Agent::Sync::Sources, "#check" do
     "a command source" => [{ "type" => "command", "repo" => nil, "install" => "true" }, true],
     "a command with nothing to run" => [{ "type" => "command", "repo" => nil }, false],
     "repo: on a command source" => [{ "type" => "command", "install" => "t" }, false],
-    "an adopt: nothing recognises" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => ["commands"] }, false]
+    "an adopt: nothing recognises" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => ["commands"] }, false],
+    "a framework source" => [{ "type" => "framework", "repo" => nil, "install" => "true" }, true],
+    "a framework aimed at one agent" => [{ "type" => "framework", "repo" => nil, "install" => "true", "agents" => ["claude"] }, true],
+    "a framework with nothing to run" => [{ "type" => "framework", "repo" => nil }, false],
+    "repo: on a framework source" => [{ "type" => "framework", "install" => "t" }, false],
+    "include_skills on a framework source" => [{ "type" => "framework", "repo" => nil, "install" => "t", "include_skills" => "/x/" }, false],
+    "exclude_plugins on a framework source" => [{ "type" => "framework", "repo" => nil, "install" => "t", "exclude_plugins" => "/x/" }, false],
+    "adopt: on a framework source" => [{ "type" => "framework", "repo" => nil, "install" => "t", "adopt" => ["skills"] }, false],
+    "path: on a framework source" => [{ "type" => "framework", "repo" => nil, "install" => "t", "path" => "x" }, false]
   }.each do |label, (over, acceptable)|
     describe "with #{label}" do
       let(:source) { super().merge(over).reject { |key, value| key == "repo" && value.nil? } }

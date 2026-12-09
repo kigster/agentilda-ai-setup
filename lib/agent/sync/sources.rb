@@ -18,7 +18,9 @@ module Agent
     # A `type: command` source has no repository. It runs its `install:`
     # command inside `.sources/<name>` and then installs what turned up there,
     # which keeps a command installer inside the same manifest, filter and
-    # prune that everything else relies on.
+    # prune that everything else relies on. A `type: framework` source runs the
+    # same way but installs more than skills or plugins, wherever it likes, so
+    # nothing is adopted from it and nothing is pruned.
     #
     # @example
     #   sources = Agent::Sync::Sources.new(paths: Agent::Sync::Paths.default, reporter: Agent::Sync::Reporter.new)

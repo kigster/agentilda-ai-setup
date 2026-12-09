@@ -100,7 +100,7 @@
             "command",
             "framework"
           ],
-          "description": "skills: every SKILL.md-rooted directory under `path` becomes its own skill. plugin: `path` is one bundle. plugins: every directory under `path` is a bundle of its own. command: no repository, `install:` is run instead."
+          "description": "skills: every SKILL.md-rooted directory under `path` becomes its own skill. plugin: `path` is one bundle. plugins: every directory under `path` is a bundle of its own. command: no repository, `install:` is run instead, and the skills and bundles it writes are adopted. framework: `install:` is run the same way, and nothing is adopted; it installs itself wherever it pleases."
         },
         "path": {
           "type": "string",
@@ -165,6 +165,9 @@
         },
         {
           "$ref": "#/$defs/pluginFiltersNeedBundles"
+        },
+        {
+          "$ref": "#/$defs/frameworkAdoptsNothing"
         }
       ],
       "unevaluatedProperties": false
@@ -206,7 +209,10 @@
         {
           "properties": {
             "type": {
-              "const": "command"
+              "enum": [
+                "command",
+                "framework"
+              ]
             },
             "install": {
               "type": "string",
@@ -222,6 +228,55 @@
           ]
         }
       ]
+    },
+    "frameworkAdoptsNothing": {
+      "description": "A framework installs wherever it pleases and agent-sync adopts nothing from it, so every key that narrows what a source hands over would be read by nobody.",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "framework"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "required": [
+                "adopt"
+              ]
+            },
+            {
+              "required": [
+                "include_skills"
+              ]
+            },
+            {
+              "required": [
+                "exclude_skills"
+              ]
+            },
+            {
+              "required": [
+                "include_plugins"
+              ]
+            },
+            {
+              "required": [
+                "exclude_plugins"
+              ]
+            }
+          ]
+        }
+      }
     },
     "pluginFiltersNeedBundles": {
       "description": "include_plugins/exclude_plugins mean nothing on a type: skills source, which installs no bundles.",

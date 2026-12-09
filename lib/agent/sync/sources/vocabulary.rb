@@ -28,7 +28,20 @@ module Agent
                          agents exclude_agents].freeze
 
         # @return [Array<String>] the source types something implements
-        TYPES = %w[skills plugin plugins command].freeze
+        TYPES = %w[skills plugin plugins command framework].freeze
+
+        # Types fetched by running `install:` rather than by cloning. Both run
+        # it the same way; they differ only in what is adopted afterwards.
+        #
+        # @return [Array<String>]
+        RUNNERS = %w[command framework].freeze
+
+        # Keys that only narrow what a source hands over. A `type: framework`
+        # source installs wherever it pleases and hands over nothing, so each of
+        # these on one would be read by nobody.
+        #
+        # @return [Array<String>]
+        ADOPTION_KEYS = %w[path adopt include_skills exclude_skills include_plugins exclude_plugins].freeze
 
         # The two things a source can hand over. Both by default: a command that
         # writes a plugin bundle and some loose skills is handing over both, and

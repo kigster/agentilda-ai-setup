@@ -13,6 +13,7 @@ RSpec.describe Agent::Sync::Sources::Source do
     its(:filter_summaries) { is_expected.to be_empty }
     its(:targeting_note) { is_expected.to be_nil }
     its(:command?) { is_expected.to be(false) }
+    its(:runs?) { is_expected.to be(false) }
 
     it { is_expected.to be_for_any(%w[claude]) }
     it { is_expected.to be_wants("skills", "anything") }
@@ -26,6 +27,16 @@ RSpec.describe Agent::Sync::Sources::Source do
     its(:argv) { is_expected.to eq(["npx", "skills", "add", "a b", "--yes"]) }
     its(:adopt) { is_expected.to eq(%w[skills]) }
     its(:adopt_summary) { is_expected.to eq("adopt skills") }
+  end
+
+  describe "a framework source" do
+    let(:entry) { { "name" => "fw", "type" => "framework", "install" => "git clone --depth 1 https://example.com/fw fw" } }
+
+    its(:framework?) { is_expected.to be(true) }
+    its(:command?) { is_expected.to be(false) }
+    its(:runs?) { is_expected.to be(true) }
+    its(:repo) { is_expected.to be_nil }
+    its(:argv) { is_expected.to eq(%w[git clone --depth 1 https://example.com/fw fw]) }
   end
 
   describe "filters" do
@@ -70,7 +81,7 @@ RSpec.describe Agent::Sync::Sources::Source do
     "a filter that is not a string" => [{ "include_skills" => 3 }, "include_skills must be a string"],
     "a pattern that does not compile" => [{ "include_skills" => "/a(/" }, "is not a valid regular expression"],
     "a plugin filter on a skills source" => [{ "include_plugins" => "/x/" }, "installs no plugin bundles"],
-    "install: on a source that clones" => [{ "install" => "true" }, "only runs on a type: command source"],
+    "install: on a source that clones" => [{ "install" => "true" }, "only runs on a type: command or framework source"],
     "adopt: on a skills source" => [{ "adopt" => ["plugins"] }, "means nothing on a type: skills source"],
     "both agents and exclude_agents" => [{ "agents" => ["claude"], "exclude_agents" => ["codex"] }, "agents and exclude_agents are both set"],
     "agents as a string" => [{ "agents" => "claude" }, "must be a list of names"],
@@ -82,7 +93,12 @@ RSpec.describe Agent::Sync::Sources::Source do
     "a command whose install: is not a string" => [{ "type" => "command", "repo" => nil, "install" => %w[a b] }, "install: must be a command line"],
     "an adopt: nothing recognises" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => ["commands"] }, "expected skills or plugins"],
     "an empty adopt:" => [{ "type" => "command", "repo" => nil, "install" => "t", "adopt" => [] }, "adopt: is empty"],
-    "a plugin filter with no pattern" => [{ "type" => "command", "repo" => nil, "install" => "t", "include_plugins" => nil }, "include_plugins has no pattern"]
+    "a plugin filter with no pattern" => [{ "type" => "command", "repo" => nil, "install" => "t", "include_plugins" => nil }, "include_plugins has no pattern"],
+    "a framework with nothing to run" => [{ "type" => "framework", "repo" => nil }, "type: framework needs an `install:`"],
+    "a framework that names a repo" => [{ "type" => "framework", "install" => "t" }, "a type: framework source is fetched by `install:`"],
+    "a framework with filters and a path" => [{ "type" => "framework", "repo" => nil, "install" => "t", "path" => "x", "include_skills" => "/x/" },
+                                              "adopts nothing, so path, include_skills would be ignored"],
+    "a framework with adopt:" => [{ "type" => "framework", "repo" => nil, "install" => "t", "adopt" => ["skills"] }, "adopts nothing, so adopt would be ignored"]
   }.each do |label, (over, saying)|
     describe "with #{label}" do
       let(:entry) { super().merge(over).reject { |key, value| key == "repo" && value.nil? } }

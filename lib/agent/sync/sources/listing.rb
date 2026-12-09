@@ -44,13 +44,13 @@ module Agent
         # @return [Array<String>]
         def describe(source)
           extras = source.filter_summaries + [source.adopt_summary].compact
-          ["  #{source.name.ljust(14)} #{source.type.ljust(7)} #{origin(source)}  [#{state(source)}]"] +
+          ["  #{source.name.ljust(14)} #{source.type.ljust(9)} #{origin(source)}  [#{state(source)}]"] +
             extras.map { "  #{" ".ljust(14)} #{reporter.paint(it, 2)}" }
         end
 
         # @param source [Source]
         # @return [String] where this source comes from
-        def origin(source) = source.command? ? "$ #{source.install}" : source.repo.to_s
+        def origin(source) = source.runs? ? "$ #{source.install}" : source.repo.to_s
 
         # A cloned repository can say which commit it is on; a command can only
         # say whether it has left anything behind.
@@ -59,7 +59,7 @@ module Agent
         # @return [String]
         def state(source)
           checkout = Checkout.new(source:, staging:)
-          return checkout.content? ? "installed" : "not run" if source.command?
+          return checkout.ran? ? "installed" : "not run" if source.runs?
 
           revision(checkout)&.slice(0, 8) || "not cloned"
         end

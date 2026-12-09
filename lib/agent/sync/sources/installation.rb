@@ -104,11 +104,11 @@ module Agent
             reporter.say(reporter.paint("--force: wiping .sources for a clean re-clone", 33))
             FileUtils.rm_rf(paths.staging) unless dry_run
           else
-            # A command source's output is the one thing in staging this run
-            # cannot rebuild, so wiping it would leave it to the next run to
-            # execute again.
+            # What a command or framework source's command wrote is the one
+            # thing in staging this run cannot rebuild, so wiping it would leave
+            # it to the next run to execute again.
             reporter.say(reporter.paint("--force: wiping .sources, keeping command sources' output (--no-executables)", 33))
-            configuration.sources.reject(&:command?).each { FileUtils.rm_rf(Checkout.new(source: it, staging: paths.staging).dir) } unless dry_run
+            configuration.sources.reject(&:runs?).each { FileUtils.rm_rf(Checkout.new(source: it, staging: paths.staging).dir) } unless dry_run
           end
         end
 

@@ -46,6 +46,21 @@ RSpec.describe Agent::Sync::Sources do
       it { expect(sources.list).to include("adopt skills") }
     end
 
+    describe "when a source is a framework" do
+      let(:source) { { "name" => "fw", "type" => "framework", "install" => "true" } }
+
+      it("shows its type and command") { expect(sources.list).to match(/fw\s+framework\s+\$ true\s+\[not run\]/) }
+    end
+
+    describe "when a framework has run" do
+      let(:source) { { "name" => "fw", "type" => "framework", "install" => "true" } }
+
+      before { sources.install }
+
+      it { expect(sources.list).to include("[installed]") }
+      it("owns nothing") { expect(sources.list).to include("nothing installed yet") }
+    end
+
     describe "when nothing is configured" do
       let(:config) { {} }
 

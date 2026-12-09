@@ -6,8 +6,8 @@ module Agent
   module Sync
     class Sources
       # Gets a source's contents into the staging directory: a clone or a
-      # `git pull` for a repository, one run of its command for a command
-      # source.
+      # `git pull` for a repository, one run of its command for a command or
+      # framework source.
       class Fetcher
         # @param reporter [Reporter]
         # @param runner [Runner]
@@ -25,7 +25,7 @@ module Agent
 
         # @param checkout [Checkout]
         # @return [Boolean] whether this source is ready to install from
-        def fetch(checkout) = checkout.source.command? ? run_command(checkout) : current_clone?(checkout)
+        def fetch(checkout) = checkout.source.runs? ? run_command(checkout) : current_clone?(checkout)
 
         private
 
@@ -72,8 +72,8 @@ module Agent
           status.success?
         end
 
-        # A command source is fetched by running its command rather than by
-        # cloning.
+        # A command or framework source is fetched by running its command
+        # rather than by cloning.
         #
         # It runs once. `npx` re-downloads its package on every invocation and
         # an install is something people run several times a day, so a source
@@ -91,7 +91,7 @@ module Agent
         # @return [Boolean] whether the output is there to install from
         def run_command(checkout)
           source = checkout.source
-          if checkout.content? && !Dir.empty?(checkout.content_dir)
+          if checkout.ran?
             reporter.note("#{source.name}: already installed — `-f` runs it again")
             return true
           end
@@ -122,10 +122,27 @@ module Agent
           return true if status.success?
 
           reporter.bad("#{source.name}: #{argv.first} exited #{status.exitstatus}#{said(stderr, stdout)}")
+          forget(checkout)
           false
         rescue Errno::ENOENT
           reporter.bad("#{source.name}: #{argv.first} is not on PATH")
+          forget(checkout)
           false
+        end
+
+        # A framework's directory existing is what says it has run (see
+        # {Checkout#ran?}), so a failed run takes the directory away again, or
+        # the next install would report it installed and never retry. Nothing
+        # is lost: the directory did not exist before this run made it, since
+        # a framework whose directory exists is not run at all.
+        #
+        # A command source needs none of this: it counts as run only once it
+        # has written something to adopt.
+        #
+        # @param checkout [Checkout]
+        # @return [void]
+        def forget(checkout)
+          FileUtils.rm_rf(checkout.dir) if checkout.source.framework?
         end
 
         # An installer with a --local flag finds "the current repo" by walking
