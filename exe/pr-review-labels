@@ -1,0 +1,326 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# pr-review-labels — put review labels on a GitHub pull request.
+#
+#   pr-review-labels <pr-url> start                     # review-in-progress
+#   pr-review-labels <pr-url> verdict approved          # or passed, ok-not-perfect, rejected
+#   pr-review-labels <pr-url> opsec ok                  # or issue
+#   pr-review-labels <pr-url> risk low                  # or human
+#   pr-review-labels <pr-url> show                      # print the labels on the PR
+#   pr-review-labels -n <pr-url> verdict passed         # print the gh commands, change nothing
+#   pr-review-labels --clear-blocking <pr-url> verdict passed   # lift your own review-rejected
+#
+# Follows the review label rules in config/AGENTS.md: a review ends with
+# exactly one verdict label, plus at most one opsec and one risk label. Each
+# call adds the label it names and removes the other labels of the same group,
+# except a blocking one (review-rejected, review-opsec-issue, do not merge),
+# which may be another reviewer's: start leaves it in place, and a verdict or
+# opsec call that would remove it refuses (exit 3) unless --clear-blocking says
+# the reviewer who put it there is lifting it. A label the repository lacks is
+# created first, with its colour and description.
+#
+# Installed into ~/.agents/bin by `agent-sync install`. Deliberately dependency-free and
+# written for any Ruby from 2.6 on, because macOS ships 2.6 as /usr/bin/ruby:
+# hence Struct, not Data, and no pattern matching or endless methods.
+#
+# © 2026 Konstantin Gredeskoul
+
+require "json"
+require "open3"
+require "optparse"
+require "shellwords"
+
+# keyword_init: true is redundant from Ruby 3.2 on, but 2.6 needs it to build
+# these Structs from keywords at all.
+
+# Review labels for GitHub pull requests: the label table, the rules that pick
+# which labels to add and remove, and the command line that applies them.
+module PrReviewLabels
+  # One label this script owns. A Struct rather than Data.define so the script
+  # runs on macOS's system Ruby 2.6; every instance is frozen after it is built.
+  Label = Struct.new(:name, :color, :description, keyword_init: true)
+
+  # Every label the review rules use, by name.
+  LABELS = [
+    ["review-in-progress", "FFBE20", "A reviewer has started and has not reached a verdict yet"],
+    ["review-approved", "0e8a16", "High quality and green CI, nothing to fix"],
+    ["review-passed", "E8E890", "Nothing blocks, but the PR could be better"],
+    ["review-ok-not-perfect", "E8E890", "Nothing blocks, but more than five 🤔 points (openlanes)"],
+    ["review-rejected", "b60205", "The review has an open 🔴, 🛑 or 🚫"],
+    ["review-opsec-ok", "0e8a16", "The security pass found no exploitable holes or leaked secrets"],
+    ["review-opsec-issue", "FF9050", "The security pass found a hole or a secret that must be fixed"],
+    ["low-risk-ai-mergeable", "c2e0c6", "Merging is very unlikely to break production"],
+    ["human-should-merge-this", "c2e0c6", "High blast radius, so a human should merge it"]
+  ].map { |name, color, description| [name, Label.new(name: name, color: color, description: description).freeze] }.to_h.freeze
+
+  # Labels that hold at most one member at a time. The verdict group also
+  # clears the ready-for-merge / do-not-merge pair these labels replace.
+  GROUPS = {
+    verdict: ["review-in-progress", "review-approved", "review-passed", "review-ok-not-perfect", "review-rejected",
+              "ready for merge", "do not merge"].freeze,
+    opsec: ["review-opsec-ok", "review-opsec-issue"].freeze,
+    risk: ["low-risk-ai-mergeable", "human-should-merge-this"].freeze
+  }.freeze
+
+  # Labels that keep a pull request from merging. Removing one may undo another
+  # reviewer's verdict, so it never happens without --clear-blocking.
+  BLOCKING = ["review-rejected", "review-opsec-issue", "do not merge"].freeze
+
+  # The label each command and value stands for.
+  TARGETS = {
+    ["start", nil] => "review-in-progress",
+    ["verdict", "approved"] => "review-approved",
+    ["verdict", "passed"] => "review-passed",
+    ["verdict", "ok-not-perfect"] => "review-ok-not-perfect",
+    ["verdict", "rejected"] => "review-rejected",
+    ["opsec", "ok"] => "review-opsec-ok",
+    ["opsec", "issue"] => "review-opsec-issue",
+    ["risk", "low"] => "low-risk-ai-mergeable",
+    ["risk", "human"] => "human-should-merge-this"
+  }.freeze
+
+  # Raised for anything the user typed wrong; the CLI prints it with the usage.
+  class UsageError < StandardError; end
+
+  # Raised when a gh command fails; the CLI prints gh's own error.
+  class GhError < StandardError; end
+
+  # Raised when a call would remove a blocking label without --clear-blocking.
+  class Blocked < StandardError; end
+
+  # A pull request named by its URL.
+  PullRequest = Struct.new(:repo, :number, keyword_init: true) do
+    # @param url [String] e.g. https://github.com/owner/repo/pull/12
+    # @return [PullRequest]
+    # @raise [UsageError] when the URL does not name a pull request
+    def self.parse(url)
+      match = %r{\Ahttps://github\.com/([^/\s]+/[^/\s]+)/pull/(\d+)(?:[/?#]\S*)?\z}.match(url.to_s)
+      raise UsageError, "not a pull request URL: #{url}" unless match
+
+      new(repo: match[1], number: match[2]).freeze
+    end
+  end
+
+  # What one call changes: the label to add, whether the repository needs it
+  # created first, and the labels of its group to take off.
+  Plan = Struct.new(:add, :create, :remove, keyword_init: true)
+
+  # Decides which labels change, from the rules alone. Pure: no gh, no output.
+  module Rules
+    module_function
+
+    # @param action [String] start, verdict, opsec or risk
+    # @param value [String, nil] the verdict, opsec or risk value
+    # @return [String] the name of the label the command puts on
+    # @raise [UsageError] for an unknown action or value
+    def target(action, value)
+      TARGETS.fetch([action, value]) { raise UsageError, "unknown command: #{[action, value].compact.join(" ")}" }
+    end
+
+    # @param action [String] start, verdict, opsec or risk
+    # @param value [String, nil] the verdict, opsec or risk value
+    # @param on_pr [Array<String>] labels already on the pull request
+    # @param in_repo [Array<String>] labels the repository has
+    # @param clear_blocking [Boolean] whether a blocking label may be removed
+    # @return [Plan]
+    # @raise [UsageError] for an unknown action or value
+    # @raise [Blocked] when a blocking label would go without clear_blocking
+    def plan(action, value, on_pr:, in_repo:, clear_blocking: false)
+      name = target(action, value)
+      group = GROUPS.values.find { |members| members.include?(name) }
+      remove = (group - [name]) & on_pr
+      blocking = remove & BLOCKING
+      if action == "start"
+        remove -= blocking
+      elsif !blocking.empty? && !clear_blocking && !BLOCKING.include?(name) # a blocking label for a blocking one keeps the block
+        raise Blocked, "#{blocking.join(", ")} is on the pull request and may be another reviewer's. " \
+                       "Only the reviewer who put it there lifts it, once the fix is in: rerun with --clear-blocking."
+      end
+      Plan.new(add: LABELS.fetch(name), create: !in_repo.include?(name), remove: remove).freeze
+    end
+  end
+
+  # The gh commands this script runs. Reads always run; writes are printed
+  # instead when dry_run is set.
+  class GitHub
+    # @param pull [PullRequest]
+    # @param dry_run [Boolean] print write commands instead of running them
+    # @param out [IO] where dry-run commands are printed
+    def initialize(pull, dry_run: false, out: $stdout)
+      @pull = pull
+      @dry_run = dry_run
+      @out = out
+    end
+
+    # @return [Array<String>] names of the labels the repository has
+    def repo_labels
+      parse(read("label", "list", "--repo", pull.repo, "--limit", "1000", "--json", "name")).map { |l| l["name"] }
+    end
+
+    # @return [Array<String>] names of the labels on the pull request
+    def pr_labels
+      parse(read("pr", "view", pull.number, "--repo", pull.repo, "--json", "labels"))["labels"].map { |l| l["name"] }
+    end
+
+    # @param label [Label]
+    # @return [void]
+    def create_label(label)
+      write("label", "create", label.name, "--repo", pull.repo, "--color", label.color, "--description", label.description)
+    end
+
+    # @param add [String] the label to put on
+    # @param remove [Array<String>] the labels to take off
+    # @return [void]
+    def edit_labels(add:, remove:)
+      write("pr", "edit", pull.number, "--repo", pull.repo, "--add-label", add, *remove.flat_map { |l| ["--remove-label", l] })
+    end
+
+    private
+
+    # @return [PullRequest]
+    attr_reader :pull
+
+    # @return [Boolean]
+    attr_reader :dry_run
+
+    # @return [IO]
+    attr_reader :out
+
+    # @return [String] the command's standard output
+    def read(*args)
+      run(*args)
+    end
+
+    # @return [void]
+    def write(*args)
+      return out.puts(Shellwords.join(["gh", *args])) if dry_run
+
+      run(*args)
+    end
+
+    # Runs gh without GH_TOKEN: a stale token in the environment shadows the
+    # keyring login and every call fails with 401.
+    #
+    # @return [String] standard output
+    # @raise [GhError] when gh exits non-zero
+    def run(*args)
+      stdout, stderr, status = Open3.capture3({ "GH_TOKEN" => nil }, "gh", *args)
+      raise GhError, "gh #{args.first(2).join(" ")} failed: #{stderr.strip}" unless status.success?
+
+      stdout
+    rescue Errno::ENOENT
+      raise GhError, "gh is not on PATH: install it from https://cli.github.com"
+    end
+
+    # @param json [String] what gh printed
+    # @return [Object] the parsed document
+    # @raise [GhError] when gh printed something that is not JSON
+    def parse(json)
+      JSON.parse(json)
+    rescue JSON::ParserError => e
+      raise GhError, "gh printed something that is not JSON: #{e.message[0, 120]}"
+    end
+  end
+
+  # The command line: parses arguments, applies the plan, prints the result.
+  class CLI
+    # Exit codes: 0 done, 1 gh failed, 2 bad arguments, 3 a blocking label is in the way.
+    USAGE = <<~USAGE
+      Usage: pr-review-labels [-n] <pr-url> start
+             pr-review-labels [-n] [--clear-blocking] <pr-url> verdict approved|passed|ok-not-perfect|rejected
+             pr-review-labels [-n] [--clear-blocking] <pr-url> opsec ok|issue
+             pr-review-labels [-n] <pr-url> risk low|human
+             pr-review-labels <pr-url> show
+
+        -n, --dry-run       print the gh commands that would change labels, change nothing
+        --clear-blocking    let a verdict or opsec call remove review-rejected, review-opsec-issue
+                            or do not merge: only for the reviewer who put it there, once fixed
+    USAGE
+
+    # @param argv [Array<String>]
+    # @param out [IO] results
+    # @param err [IO] errors and usage
+    # @return [Integer] the exit code
+    def self.start(argv, out: $stdout, err: $stderr)
+      new(out: out, err: err).run(argv.dup)
+    end
+
+    # @param out [IO]
+    # @param err [IO]
+    def initialize(out:, err:)
+      @out = out
+      @err = err
+    end
+
+    # @param argv [Array<String>] consumed while parsing
+    # @return [Integer] the exit code
+    def run(argv)
+      options = parse_options(argv)
+      return out.puts(USAGE) || 0 if options[:help]
+
+      url, action, value, *extra = argv
+      raise UsageError, "missing arguments" if url.nil? || action.nil?
+      raise UsageError, "unexpected arguments: #{extra.join(" ")}" unless extra.empty?
+
+      pull = PullRequest.parse(url)
+      show = action == "show" && value.nil?
+      Rules.target(action, value) unless show # bad arguments fail before any gh call
+      github = GitHub.new(pull, dry_run: options[:dry_run], out: out)
+      show ? show(github) : apply(github, action, value, options)
+      0
+    rescue UsageError, OptionParser::ParseError => e
+      err.puts("pr-review-labels: #{e.message}", "", USAGE)
+      2
+    rescue GhError => e
+      err.puts("pr-review-labels: #{e.message}")
+      1
+    rescue Blocked => e
+      err.puts("pr-review-labels: #{e.message}")
+      3
+    end
+
+    private
+
+    # @return [IO]
+    attr_reader :out
+
+    # @return [IO]
+    attr_reader :err
+
+    # Takes the options out of argv, leaving the positional arguments.
+    #
+    # @param argv [Array<String>]
+    # @return [Hash{Symbol => Boolean}] :dry_run, :clear_blocking and :help
+    def parse_options(argv)
+      options = { dry_run: false, clear_blocking: false, help: false }
+      OptionParser.new do |o|
+        o.on("-n", "--dry-run") { options[:dry_run] = true }
+        o.on("--clear-blocking") { options[:clear_blocking] = true }
+        o.on("-h", "--help") { options[:help] = true }
+      end.parse!(argv)
+      options
+    end
+
+    # @return [void]
+    def show(github)
+      out.puts(github.pr_labels)
+    end
+
+    # @param options [Hash{Symbol => Boolean}] from parse_options
+    # @return [void]
+    def apply(github, action, value, options)
+      plan = Rules.plan(action, value, on_pr: github.pr_labels, in_repo: github.repo_labels,
+                                       clear_blocking: options[:clear_blocking])
+      github.create_label(plan.add) if plan.create
+      github.edit_labels(add: plan.add.name, remove: plan.remove)
+      out.puts(github.pr_labels.join(", ")) unless options[:dry_run]
+    end
+  end
+end
+
+# rubocop:enable Style/RedundantStructKeywordInit
+
+# Compared by name, not path: a RubyGems binstub `load`s this file, so
+# $PROGRAM_NAME is the binstub, also called pr-review-labels.
+exit(PrReviewLabels::CLI.start(ARGV)) if File.basename($PROGRAM_NAME) == File.basename(__FILE__)

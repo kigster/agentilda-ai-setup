@@ -4,14 +4,14 @@ A skill that tells an agent its open pull requests are under review, by a human 
 
 ## D1. Name and location
 
-- **Decision:** a plain skill at `src/skills/pr-review-respond/`, invoked as `/pr-review-respond`.
+- **Decision:** a plain skill at `resources/skills/pr-review-respond/`, invoked as `/pr-review-respond`.
 - **Rejected:** a local plugin `pr-review` exposing `/pr-review:respond`. This repo has no local plugin build path, and adding one is out of scope for a single skill.
 - **Date:** 2026-10-05
 
 ## D2. Which pull requests are in scope
 
 - **Decision:** open pull requests in the current repository authored by the current `gh` user (`gh pr list --author @me`). Agents push as that user, so this covers agent PRs and hand-made ones alike.
-- **Rejected:** filtering by the `kig/` branch prefix (misses `tilda run` worktree branches); every open PR (would push to other people's branches).
+- **Rejected:** filtering by the `kig/` branch prefix (misses `openlanes run` worktree branches); every open PR (would push to other people's branches).
 - **Date:** 2026-10-05
 
 ## D3. Waiting for reviews
@@ -39,7 +39,7 @@ A skill that tells an agent its open pull requests are under review, by a human 
 ## D6. Bot notices are not reviews
 
 - **Decision:** a review body or conversation comment matching `/Review limit reached/` or `/Review skipped/` is ignored: it needs no answer, and it does not make a PR count as reviewed. CodeRabbit's walkthrough summary is still a review and still gets an answer, since it sometimes carries real findings.
-- **Where:** the `notice` filter in `scripts/pr-reviews`.
+- **Where:** the `notice` filter in `resources/skills/pr-review-respond/scripts/pr-reviews`.
 - **Date:** 2026-10-05
 
 ## D7. Fixes are proven by tests, never by running state-changing recipes

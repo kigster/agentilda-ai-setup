@@ -2,18 +2,19 @@
 
 source "https://rubygems.org"
 
-gem "rake"
-gem "yard"
-gem "colored2"
-gem "dupervisor"
+gemspec
 
 group :development do
-  gem "standard" # standard is rubocop with the arguing removed
+  gem "rake"
+  gem "rubocop", require: false
+  gem "rubocop-rake", require: false
+  gem "rubocop-rspec", require: false
+  gem "yard"
 end
 
 group :test do
+  gem "aruba"
   gem "coverage-badge"
-  gem "json_schemer" # validates configuration.example.yml against configuration.schema.json
   gem "rspec"
   gem "rspec-its"
   gem "rspec_junit_formatter" # JUnit XML for CircleCI store_test_results

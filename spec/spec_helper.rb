@@ -57,6 +57,11 @@ $stderr = StringIO.new
 
 require_relative "support/captured_stream"
 
+$LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+require "agent/sync"
+require "rspec/its"
+require_relative "support/aruba"
+
 RSpec.configure do |config|
   config.example_status_persistence_file_path = ".rspec_status"
   config.disable_monkey_patching!

@@ -1,0 +1,11 @@
+--title "agent-sync: keep a machine's coding agents, skills and plugins in sync"
+--markup markdown
+--markup-provider redcarpet
+--readme README.md
+--output-dir doc
+--protected
+--no-private
+lib/**/*.rb
+-
+LICENSE.txt
+CHANGELOG.md

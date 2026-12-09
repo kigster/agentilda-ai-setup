@@ -1,0 +1,245 @@
+# yaml-language-server: $schema=./configuration.schema.json
+
+# @see: CONFIGURATION.md
+
+agents:
+  - name: claude
+    installer: curl -fsSL https://claude.ai/install.sh | bash
+    exists: command -V claude >/dev/null
+  - name: pi
+    installer: curl -fsSL https://pi.dev/install.sh | sh
+    exists: command -V pi >/dev/null
+  - name: grok
+    installer: curl -fsSL https://x.ai/cli/install.sh | bash
+  - name: codex
+    installer: curl -fsSL https://chatgpt.com/codex/install.sh | sh
+  - name: kiro
+    installer: curl -fsSL https://cli.kiro.dev/install | bash
+  - name: opencode
+    installer: curl -fsSL https://opencode.ai/install | bash
+  - name: cursor
+    installer: curl https://cursor.com/install -fsS | bash
+    exists: command -V cursor >/dev/null
+  - name: antigravity
+    installer: curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+# Everything else this machine should have on PATH. Same shape as `agents:`,
+# same `exists:`/`installer:` rules, installed straight after it and before
+# any source.
+#
+# The difference is what the names are for. An agent's name is also what a
+# source's `agents:` is matched against, so listing one there says "skills
+# aimed at this have a reader here". Nothing is matched against this block:
+# `bt` being installed says nothing about who would read a skill. So anything
+# that is not a coding agent belongs here, and the braintrust source below is
+# the reason the block is installed before the sources rather than after.
+#
+# `update:` is the vendor's own line for bringing an entry already here up to
+# date. It runs only when asked for by name, never as part of a sync, and
+# never for an entry that is not installed yet. `agents:` takes it too.
+#
+#   exe/install-sources executables
+#   exe/install-sources executables install [name...]
+#   exe/install-sources executables update [name...]
+executables:
+  - name: bt
+    installer: curl -fsSL https://bt.dev/cli/install.sh | bash
+    exists: command -V bt >/dev/null
+    update: bt update && bt --version
+
+  - name: no-mistakes
+    installer: curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh
+    exists: command -V no-mistakes >/dev/null
+
+  - name: lavish
+    installer: npx skills add kunchenguid/lavish-axi --skill lavish; npm install -g lavish-axi; hash -r && lavish-axi setup plugin
+
+  - name: typesafe-claude
+    installer: claude plugin marketplace add typesafe-ai/skills && claude plugin install typesafe@typesafe-ai
+    update: claude plugin marketplace update typesafe-ai && claude plugin update typesafe@typesafe-ai
+
+  - name: typesafe-agents
+    installer: npx skills add typesafe-ai/skills --skill typesafe-ai
+
+  - name: ruby-gems
+    installer: gem install openlanes agent-lock -N
+
+  - name: ruby-skills
+    installer: alock skill install --into ./skills
+
+sources:
+  - name: jev
+    type: plugin
+    repo: https://github.com/typesafe-ai/skills.git
+    adopt: [plugins]
+    agents: [claude]
+
+  - name: mattpocock
+    type: skills
+    repo: git@github.com:mattpocock/skills.git
+    path: skills
+    exclude_skills: /\A(wizard|grilling)\z/
+
+  - name: pstack
+    type: plugin
+    repo: git@github.com:cursor/plugins.git
+    path: pstack
+    include_skills: /\A(architect|unslop|why|how|technical-writing)\z/
+
+  - name: superpowers
+    type: plugin
+    repo: git@github.com:obra/superpowers.git
+
+  - name: quota-axi
+    type: command
+    install: npx skills add kunchenguid/quota-axi --skill quota-axi --yes
+
+  # Braintrust ships its skill through its own CLI rather than a repository.
+  # `bt setup skills` is the narrow subcommand: bare `bt setup` is a wizard that
+  # also instruments the repo and runs a coding agent, which is not a thing to
+  # do on a sync. --no-input keeps it from prompting, --no-workflow skips a docs
+  # download, and --local writes into the working tree rather than ~/.claude.
+  #
+  # It writes .agents/skills/, not .claude/skills/, even when told
+  # --agent claude. Both roots are searched, so either lands.
+  - name: braintrust
+    type: command
+    install: bt setup skills --local --agent claude --no-input --no-workflow
+    adopt: [skills]
+
+  # Lives in ~/.local/share/agent-sync/.sources/firstmate/firstmate and ships projects through no-mistakes, listed under executables; agent-sync adopts nothing from it.
+  - name: firstmate
+    type: framework
+    install: git clone --depth 1 https://github.com/kunchenguid/firstmate firstmate
+
+
+  # ---- recovered from the skills that used to be committed under skills/ ----
+  #
+  # Both were found by their own provenance records rather than by memory:
+  # nginx-configuration carries a .skillfish.json naming the repo, path and
+  # commit it came from, and security-baseline has an entry in .skill-lock.json.
+  # Neither was written here, so neither belongs in src/skills.
+  #
+  # Filtered to the one skill each that was actually in use. Widen or drop the
+  # filter to take more: karchtho's infra bundle has seven, rampstackco has 103.
+
+  - name: karchtho-infra
+    type: skills
+    repo: https://github.com/karchtho/my-claude-marketplace.git
+    path: bundles/infra-bundle/skills
+    include_skills: /\Anginx-configuration\z/
+
+  - name: rampstack
+    type: skills
+    repo: https://github.com/rampstackco/claude-skills.git
+    path: skills
+    # The four design skills rey-frontend loads, plus security-baseline.
+    # theme-factory from anthropics/skills is deliberately absent: it themes
+    # slides, docs and landing-page artifacts, which is not what building an
+    # application's interface is.
+    include_skills: /\A(security-baseline|design-system|design-standards|frontend-component-build|accessibility-audit)\z/
+
+  # Web Interface Guidelines, in forty lines. Small, and the only one of these
+  # aimed at reviewing UI code rather than producing it.
+  - name: vercel-guidelines
+    type: skills
+    repo: https://github.com/vercel-labs/agent-skills.git
+    path: skills
+
+  # 72 skills, one per test framework or API concern, so this is all filter.
+  #
+  # `api-skill/` is a directory rather than a skill: it fans out into 24 of
+  # them. The six taken here are the tool-agnostic ones. The Postman and Newman
+  # families are twelve more, and they are left out because they are worth
+  # having only if you use those tools; add them by name when that changes.
+  #
+  # Names carry the `-skill` suffix at the top level and do not inside
+  # `api-skill/`, which is why the filter cannot just be a prefix.
+  - name: lambdatest
+    type: skills
+    repo: https://github.com/LambdaTest/agent-skills.git
+    include_skills: /\A(cypress-skill|playwright-skill|cicd-pipeline-skill|api-designer|api-documentation|api-mocking|api-security-patterns|api-to-testcase-generator|openapi-spec-generator)\z/
+
+  # ---- from the Claude plugin list this repo used to keep as shell commands --
+  #
+  # Each of these was a `claude plugin install` line in a markdown file. What
+  # follows was checked against the actual repository trees, which corrected
+  # four things the list got wrong: `ruby-lsp` is in a different marketplace
+  # than it claimed and ships no skills at all, `rspec` was listed twice,
+  # `github.com/anthropics/claude-code-plugins` does not exist, and
+  # `npx claude-plugins` is third-party software resolving through a
+  # third-party registry into ~/.claude, which is the one thing this file is
+  # for avoiding.
+
+  # Three SKILL.md directories, plain markdown. The bundle around them has a
+  # Claude SessionStart hook; taking the skills alone leaves it behind, which
+  # is why this is type: skills rather than type: plugin.
+  - name: ruby-skills
+    type: skills
+    repo: https://github.com/st0012/ruby-skills.git
+    path: plugins/ruby-skills/skills
+
+  # One clone for both, since they are two plugins in one marketplace. The
+  # filter is what leaves dragonruby, draper, mcp and ratatui behind.
+  - name: ruby-marketplace
+    type: skills
+    repo: https://github.com/hoblin/claude-ruby-marketplace.git
+    path: plugins
+    include_skills: /\A(rspec|activerecord)\z/
+
+  - name: justfile
+    type: skills
+    repo: https://github.com/motlin/claude-code-plugins.git
+    path: plugins/justfile/skills
+
+  - name: frontend-design
+    type: skills
+    repo: https://github.com/anthropics/claude-plugins-official.git
+    path: plugins/frontend-design/skills
+
+  - name: sqlite-skill
+    type: skills
+    repo: https://github.com/SecureSkills-io/sqlite-skill
+
+  # devops-claude-skills files every skill as `<plugin>/skills/SKILL.md` with
+  # no directory of its own, so all six want to be called `skills`. Taking the
+  # bundle whole sidesteps a name none of them can have. Ask for the skills
+  # instead and the run tells you exactly that, at length.
+  - name: iac-terraform
+    type: plugin
+    repo: https://github.com/ahmedasmar/devops-claude-skills.git
+    path: iac-terraform
+    adopt: [plugins]
+    agents: [claude]
+
+  - name: ci-cd
+    type: plugin
+    repo: https://github.com/ahmedasmar/devops-claude-skills.git
+    path: ci-cd
+    adopt: [plugins]
+    agents: [claude]
+
+  # Claude-only, and not arguably: six subagent definitions and a slash
+  # command, no SKILL.md anywhere in it.
+  - name: pr-review-toolkit
+    type: plugin
+    repo: https://github.com/anthropics/claude-plugins-official.git
+    path: plugins/pr-review-toolkit
+    adopt: [plugins]
+    agents: [claude]
+
+  # Also Claude-only: eleven Python files wired into SessionStart,
+  # UserPromptSubmit and PostToolUse through ${CLAUDE_PLUGIN_ROOT}.
+  - name: security-guidance
+    type: plugin
+    repo: https://github.com/anthropics/claude-plugins-official.git
+    path: plugins/security-guidance
+    adopt: [plugins]
+    agents: [claude]
+
+
+  # Deliberately absent: ruby-lsp. It is `ruby-lsp@claude-ruby-marketplace`,
+  # not `@ruby-skills`, and it is three files — a plugin manifest, a README and
+  # a 20-line .lsp.json pointing at Shopify's ruby-lsp binary. There is no
+  # portable content to install. Install the gem and configure the LSP per
+  # agent instead.
