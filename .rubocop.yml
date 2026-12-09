@@ -8,7 +8,7 @@ plugins:
 
 AllCops:
   NewCops: enable
-  TargetRubyVersion: 3.2
+  TargetRubyVersion: 4.0
   SuggestExtensions: false
   Exclude:
     - "pkg/**/*"
@@ -18,7 +18,7 @@ AllCops:
     - "plugins/**/*"
     - "plugins-disabled/**/*"
     - "skills/**/*"
-    - "src/skills/**/*"
+    - "resources/skills/**/*"
     - ".sources/**/*"
     - "workflow/**/*"
     - "bin/pr-review-labels" # a link to exe/pr-review-labels

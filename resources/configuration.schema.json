@@ -97,7 +97,8 @@
             "skills",
             "plugin",
             "plugins",
-            "command"
+            "command",
+            "framework"
           ],
           "description": "skills: every SKILL.md-rooted directory under `path` becomes its own skill. plugin: `path` is one bundle. plugins: every directory under `path` is a bundle of its own. command: no repository, `install:` is run instead."
         },

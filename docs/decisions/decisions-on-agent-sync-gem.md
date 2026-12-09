@@ -17,14 +17,18 @@
 - Built per the `ruby-cli-tools` skill: dry-cli, dry-cli-help, dry-cli-autocomplete, dry-cli-ui, Zeitwerk, a `Launcher`, and an in-process Aruba suite. Specs run commands in-process through the Launcher rather than spawning processes, so the suite stays fast.
 - One executable, `exe/agent-sync`, plus `exe/nsync` as its full alias.
 - A human runs these commands to create and manage the local agentic environment. Coding agents never run the gem afterwards.
-- Every command that sets up the agentic environment becomes a subcommand of it:
-  - `install`: install-sources, then copy into `~/.agents`, then link `~/.agents` into `~/.claude` (today: `bin/install` followed by `bin/setup`).
-  - `refresh`: `git pull` every source and relink. Runs no agent, executable or command installers.
+- Every command that sets up the agentic environment is a subcommand of it:
+  - `install`: assemble skills and plugins from the configuration (`Sources`), copy them into `~/.agents` with every link resolved (`Copier`), then link `~/.agents` into `~/.claude` (`Linker`).
+  - `refresh`: `git pull` every source, copy the changed skills and plugins over the ones in `~/.agents`, and relink. Runs no agent, executable, command or gem installers.
   - `examples`: print `configuration.example.yml`.
-  - `config install`: copy `configuration.example.yml` to `~/.local/config/openlanes-configuration.yml` (today: `bin/config`).
-  - `config edit`: open that file in `$EDITOR`.
-  - `config validate`: check that file against `configuration.schema.json`.
-- `bin/install` and `bin/setup` are ported to Ruby inside the gem.
+  - `config install`: copy `configuration.example.yml` to `~/.local/config/openlanes-configuration.yml`. `--overwrite` backs the old file up to a temp directory first.
+  - `config edit`: open that file in `$EDITOR`, then validate it.
+  - `config validate [FILE]`: check that file against `configuration.schema.json`.
+- Flags name their action: `--overwrite` (replace what is in `~/.agents`, repoint links aimed elsewhere) and `--refetch` (re-clone every source) replace the old `--force`. `-n` / `--dry-run` everywhere that writes.
+- `install --no-gems` skips `gem install openlanes agent-lock`, which the link step otherwise runs.
+- Nothing in `lib/` calls `exit`. Errors carry their exit code and the Launcher maps them: 64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted.
+- The link step skips only `config/` in `~/.agents`: `AGENTS.md` is linked by name, so linking the folder would show it to Claude twice.
+- Every path comes from one `Paths` value built from the environment (`AGENT_SYNC_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `AGENT_SYNC_RESOURCES`), so nothing below the CLI reads `ENV` or `Dir.home`.
 - `pr-review-labels`, `setup-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays stdlib-only and runs on Ruby 2.6.
 
 ## Code conventions (`ruby-conventions` skill)

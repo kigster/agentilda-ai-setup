@@ -20,7 +20,7 @@
 # the reviewer who put it there is lifting it. A label the repository lacks is
 # created first, with its colour and description.
 #
-# Installed into ~/.agents/bin by bin/install. Deliberately dependency-free and
+# Installed into ~/.agents/bin by `agent-sync install`. Deliberately dependency-free and
 # written for any Ruby from 2.6 on, because macOS ships 2.6 as /usr/bin/ruby:
 # hence Struct, not Data, and no pattern matching or endless methods.
 #

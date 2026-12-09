@@ -18,7 +18,7 @@ rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 # rubocop-rspec; see .rubocop.yml.
 bundle := rbenv + 'BUNDLE_GEMFILE=Gemfile bundle exec '
 
-# The installed gem, not a checkout. bin/setup puts it there with
+# The installed gem, not a checkout. `agent-sync install` puts it there with
 # `gem install openlanes`, and `just install-gems` does the same by hand.
 tilda := rbenv + 'openlanes'
 
@@ -31,23 +31,18 @@ recipes:
 version:
     @echo {{ version }}
 
-# Setup local repository for your specific needs before running install
+# Seed ~/.local/config/openlanes-configuration.yml, then open it in $EDITOR
 init:
-    #!/usr/bin/env bash
-    [[ -f configuration.yml ]] || cp configuration.example.yml configuration.yml
-    echo -e "\n\e[1;34mINFO: This folder contains a git-ignored file configuration.yml."
-    echo -e "You should carefully review this file and understand it's capabilities"
-    echo -e "before simply running the installer (eg \e[0;32mbin/install --help\e[0m)"
-    echo
-    echo -e "\e[0;33mPress any key to enter the editor and edit your configuration....\e[0m"
-    read -n 1 -s -r -p ""
+    {{ rbenv }} exe/agent-sync config install
+    {{ rbenv }} exe/agent-sync config edit
 
-    ${EDITOR:-vim} configuration.yml
-      
-
-# Copy this checkout into ~/.agents, then link ~/.agents into ~/.claude
+# Install what the configuration lists into ~/.agents, then link it into ~/.claude
 install *args:
-    bin/install {{ args }}
+    {{ rbenv }} exe/agent-sync install {{ args }}
+
+# Pull every source and update ~/.agents; runs no installers
+refresh *args:
+    {{ rbenv }} exe/agent-sync refresh {{ args }}
 
 # Install gems this repo depends on
 install-gems:
@@ -58,17 +53,9 @@ bundle:
     {{ rbenv }} bundle --version >/dev/null 2>&1 || gem install bundler
     {{ rbenv }} bundle install
 
-# The linking step on its own. `just install` runs it for you
-setup:
-    bin/setup
-
-# Show what `just install` would copy and link, without touching anything
+# Show what `just install` would assemble, copy and link, touching nothing
 doctor:
-    bin/install --dry-run
-
-# Repoint symlinks that aim somewhere else (never touches real files)
-relink:
-    bin/setup --force
+    {{ rbenv }} exe/agent-sync install --dry-run
 
 build: install
 
