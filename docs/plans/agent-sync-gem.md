@@ -2,25 +2,21 @@
 
 Decisions: [decisions-on-agent-sync-gem.md](../decisions/decisions-on-agent-sync-gem.md).
 
-## PR1: gem skeleton
+## PR1: gem skeleton (#36)
 
-- [x] `agent-sync.gemspec`, `lib/agent-sync.rb`, `lib/agent/sync.rb` (facade, autoload), `lib/agent/sync/version.rb` (literal); remove `VERSION`
-- [x] `scripts/install-sources` → `lib/agent/sync/install_sources.rb`, wrapped in `Agent::Sync::InstallSources`; `exe/install-sources` wrapper
-- [x] `bin/config` → `lib/agent/sync/config.rb` as `Agent::Sync::Config`; `exe/agent-sync-config`, `bin/config` symlink
-- [x] `scripts/pr-review-labels` → `exe/pr-review-labels`, still one self-contained file (Ruby 2.6, copied to `~/.agents/bin`)
-- [x] Gemfile: `gemspec` plus dev/test groups; `standard` out, `rubocop`, `rubocop-rake`, `rubocop-rspec` in
-- [x] `.rubocop.yml` from the skill template, autocorrect, `.rubocop_todo.yml` for the rest
-- [x] Update specs, `bin/install`, `bin/setup`, `justfile`, `.envrc`, CircleCI, GitHub workflows, docs that name `scripts/`
-- [x] `bundle exec rspec` and `bundle exec rubocop` green; open PR
+- [x] `agent-sync.gemspec`, `Agent::Sync` namespace, version literal in `lib/agent/sync/version.rb`
+- [x] Ruby scripts moved into the gem; `exe/pr-review-labels` stays one self-contained file (Ruby 2.6)
+- [x] RuboCop on the skill template; `bundle exec rspec` and `bundle exec rubocop` green
 
-## PR2: the CLI
+## PR2: the CLI (#37)
 
 - [x] dry-cli registry, Launcher, Zeitwerk, `exe/agent-sync`, `exe/nsync`
-- [x] `install`, `refresh`, `examples`, `config install|edit|validate` (JSON schema); Ruby port of `bin/install` and `bin/setup`
-- [x] Move everything installed (skills, plugins, commands, agents, context, config) into `resources/`, shipped in the gem; working tree under `~/.local/share/agent-sync`; `$AGENT_SYNC_ROOT` (plus `AGENTS_DIR`, `CLAUDE_DIR`, `AGENT_SYNC_RESOURCES`)
-- [x] In-process Aruba through the Launcher (injected streams, `kernel.exit`), and the existing process-spawning specs moved onto it so the suite runs fast; remove `exe/install-sources`, `exe/agent-sync-config`
-
-- [x] Apply the code conventions in the decisions doc: `Data.define` for `Source`/`Tool`, YARD, rspec-its specs, SimpleCov floor of 95%
+- [x] `install`, `refresh`, `examples`, `config install|edit|validate`, `version`, `completion`
+- [x] `Sources`, `Copier` and `Linker` replace `install-sources`, `bin/install` and `bin/setup`
+- [x] Installed content under `resources/`; working tree under `~/.local/share/agent-sync`
+- [x] In-process Aruba specs; coverage floor 95%; YARD at 100%
+- [x] `type: framework` sources
+- [x] Docs rewritten for the gem; old slash commands removed
 
 ## PR3: vendoring
 

@@ -1,100 +1,117 @@
-# Agent-Sync Configuration
+# Configuring agent-sync
 
-Agent-Sync is a tool that's meant to grab other tools, plugins, skills, coding agents that you prefer to use, and install the into `~/.agents`, symlink them into `~/.claude` and so on. 
-
-It's pretty flexible and considering the main configuraton file (what this document is about) is meant to be edited heavily by each user, it's pretty relaxed as far as security goes. 
-
-Whatever would run when you are ready to run `bin/install` will execute only what's in the `configuration.yml` and nothing else.
-
-So let's dive into this `configuration.yml`, which by default is symlinked to the `configuration.example.yaml`, and that file is what I use personally.
+One YAML file decides what `agent-sync install` puts on this machine: which coding agents, which other executables, and which skills and plugins, from where. This document covers every key.
 
 > [!WARNING]
-> 
-> It is your responsibility to review this file and ensure it does not have anything that might overwrite, or clobber your existing stuff. If in doubt, make a backup of your `~/.claude`, `~/.agents` and other similar directories.
+> `install` runs the commands this file names: vendor installers (often `curl … | sh`), `npx`, `git clone`. Read every line before you run it, and back up `~/.claude` and `~/.agents` if you are unsure. agent-sync never replaces a real file or directory, but the installers you list may.
 
-## Configuration File
+## Where the file lives
 
-`configuration.yml` defines what Agentic features will be installed on this machine: which coding agents, and which skills and plugins.  
+The first of these that exists is the configuration:
 
-This repo comes with it's own set of skills that you might find useful (or not). They are installed by the default.
-
-## Editing Configuration File
-
-1. Remove the symlink `configuration.yml` if it exists.
-2. Copy `configuration.example.yml` to `configuration.yml`. 
-3. The installer script `exe/install-sources` reads only the `configuration.yml`.
-4. NOTE: if `configuration.yml` is missing, running `script/install-sources` would first make `configuration.yml` for you, and then should stop so that you can read it and edit before it installs anything.
-
-## Prerequisites
-
-We strongly recommend having [Homebrew](https://brew.sh) pre-installed:
+1. `~/.local/config/openlanes-configuration.yml`, which `agent-sync config install` creates
+1. `~/.openlanes-configuration.yml`
+1. `~/.local/share/agent-sync/configuration.yml`, which a first `install` seeds from the example when neither home file exists. It then stops, so you can read the file before anything is installed.
 
 ```bash
-/bin/bash -c \
-  "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+agent-sync config install              # copy the example to ~/.local/config/openlanes-configuration.yml
+agent-sync config install --overwrite  # start over; the old file is backed up to a temp directory first
+agent-sync config edit                 # open it in $EDITOR, then validate what you saved
+agent-sync config validate             # check the file in use against configuration.schema.json
+agent-sync config validate other.yml   # check any other file
+agent-sync examples                    # print the example, which is the configuration the author uses
 ```
 
-After that, don't forget to add to your dotfiles the following line:
+The example is [`resources/configuration.example.yml`](resources/configuration.example.yml) and the schema is [`resources/configuration.schema.json`](resources/configuration.schema.json) (JSON Schema 2020-12). Editors with the YAML language server read the schema and complete keys as you type.
 
-```bash
-eval "$(<homebrew prefix path>/bin/brew shellenv)"
-```
+Validation happens twice, and the two agree: `config validate` checks the schema, and `install` checks the same rules in Ruby, with messages that name the key and suggest the one you probably meant.
 
-where `<homebrew prefix path>` is where your homebrew is installed. If `brew` is in the `$PATH`, you can run `brew --prefix` to get it.
-
-## How the Installer Use configuration
-
-When you run `agent-sync install`
-
-Add a repo to the configuration instead of installing it by hand. `exe/install-sources`:
-
-1. clones it into `.sources/<name>` (git-ignored, kept for `git pull` reuse and to record exactly which commit is installed), then
-1. installs its content into `skills/` or `plugins/`. Both are git-ignored and fully regenerable from this file plus `src/skills/`.
-
-`-f` wipes `.sources` and re-clones everything fresh. That is the whole answer to "these skills went stale and I can't even tell where they came from."
+## What install does with it
 
 ```mermaid
-flowchart TB
-  C[configuration.yml] --> I[just install OR exe/install-sources]
-  I --> A[agents: binaries]
-  A --> E[executables:]
+flowchart LR
+  C[configuration] --> A[agents: installers]
+  A --> E[executables: installers]
   E --> S[sources]
-  S --> SRC[.sources/name]
+  S --> SRC["~/.local/share/agent-sync/.sources/&lt;name&gt;"]
   SRC --> SK[skills/]
   SRC --> PL[plugins/]
+  SK --> AG["~/.agents"]
+  PL --> AG
+  AG --> CL["~/.claude (links)"]
 ```
 
-## Agents
+1. Installs every missing entry under `agents:`, then under `executables:`. Binaries come first because a source may need one: `bt setup skills` cannot run without `bt`.
+1. Clones or updates every source into `~/.local/share/agent-sync/.sources/<name>`, or runs its command there, and builds `skills/` and `plugins/` beside it, together with the skills the gem ships.
+1. Copies the result into `~/.agents` as real files, then links `~/.agents` into `~/.claude`.
 
-The top-level `agents:` block lists the coding agents themselves.
+`agent-sync install --no-executables` skips step 1 and every source command. `agent-sync refresh` pulls every source and relinks without running any installer. `agent-sync install --refetch` wipes `.sources` and clones everything again, which is the answer to "these skills went stale and I cannot tell where they came from."
 
-- **`installer:`** is the vendor's own install line, verbatim from their install page. Unlike a source's `install:`, it goes through a shell, because that is what a `curl … | sh` is.
-- **`exists:`** says whether the agent is already here, in the vendor's own terms. Any command line works; exit 0 means installed, and the installer is skipped.
-  - Left out, the check is the default one: is something named `name` on `PATH`?
-  - That is right for a CLI installed under its own name, and wrong for a binary named differently from the thing, one that lives outside `PATH`, or one where being on `PATH` is not the same as being set up.
-- **`-f`** runs the installer anyway, whatever the check answered.
+## Top-level keys
 
-A bare `exe/install-sources` installs this block, then `executables:`, then the sources. Binaries come first because a source's `install:` line may well be one of them: `bt setup skills` cannot run on a machine with no `bt`.
-
-```bash
-exe/install-sources agents            # what is configured, and what is installed
-exe/install-sources agents install    # install the ones that are missing
+```yaml
+agents: [...]       # the coding agents
+executables: [...]  # everything else that should be on PATH
+sources: [...]      # where skills and plugins come from
 ```
 
-This list is also what `agents:` on a source is matched against (see [Saying which agents a source is for](#saying-which-agents-a-source-is-for)).
+Any other key is an error.
 
-## Source types
+## `agents:` and `executables:`
 
-| Type        | What it installs                                                                                                                                                                          |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skills`    | Every subdirectory under `path` (the repo root if omitted) becomes its own `skills/<dir-name>`.                                                                                           |
-| `plugin`    | `path` becomes `plugins/<name>`, one bundle. If the bundle has its own `skills/` subdirectory, each child is also symlinked into `skills/<dir-name>`: a plugin's skills are still skills. |
-| `command`   | No repository. Runs `install:` with its working directory inside `.sources/<name>`, then installs the skills and plugin bundles that turned up there.                                     |
-| `framework` | Installs a set of files as it pleases across `~/.agents`. agent-sync gives the fewest guarantees about these.                                                                             |
+Both blocks take the same entries:
 
-## Command sources
+```yaml
+agents:
+  - name: claude
+    installer: curl -fsSL https://claude.ai/install.sh | bash
+    exists: command -V claude >/dev/null
+    update: claude update
 
-A command source, in full:
+executables:
+  - name: no-mistakes
+    installer: curl -fsSL https://raw.githubusercontent.com/kunchenguid/no-mistakes/main/docs/install.sh | sh
+    exists: command -V no-mistakes >/dev/null
+```
+
+| Key         | Required | Meaning                                                                                                                                   |
+| :---------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | yes      | What it is called. Sources name agents in `agents:` / `exclude_agents:` by this.                                                          |
+| `installer` | yes      | The vendor's own install line, copied from their install page. It runs through a shell, because a `curl … \| sh` needs one.               |
+| `exists`    | no       | How to tell it is already installed. Any command line, through a shell; exit 0 means installed and the installer is skipped. Without it, the check is whether something named `name` is on `PATH`. |
+| `update`    | no       | How to bring it up to date. `install` and `refresh` never run it.                                                                         |
+
+Write `exists:` for a binary named differently from its entry, one that lives outside `PATH`, or one where being on `PATH` is not the same as being set up.
+
+The `agents:` list is also what a source's `agents:` and `exclude_agents:` are matched against.
+
+## `sources:`
+
+Every source has a `name` and a `type`:
+
+| Type        | What it installs                                                                                                                         |
+| :---------- | :--------------------------------------------------------------------------------------------------------------------------------------- |
+| `skills`    | Clones `repo`. Every `SKILL.md`-rooted directory under `path` (the repository root by default), at any depth, becomes `skills/<dir-name>`. |
+| `plugin`    | Clones `repo`. The directory at `path` becomes one bundle, `plugins/<name>`. Its own `skills/` children are also installed as skills.     |
+| `plugins`   | Clones `repo`. Every directory under `path` becomes its own bundle, which is the shape of a marketplace repository.                       |
+| `command`   | No repository. Runs `install:`, then installs the skills and bundles it wrote.                                                           |
+| `framework` | No repository. Runs `install:`, and adopts nothing: the framework puts its files wherever it likes.                                       |
+
+### Repository sources: `skills`, `plugin`, `plugins`
+
+```yaml
+- name: ruby-marketplace
+  type: skills
+  repo: https://github.com/hoblin/claude-ruby-marketplace
+  path: plugins
+  include_skills: /\A(rspec|activerecord)\z/
+```
+
+- `repo` is any URL `git clone` accepts, HTTPS or SSH.
+- `path` is the directory inside the repository to install from.
+- The clone stays in `.sources/<name>`, so the next run is a `git pull` and you can see exactly which commit is installed.
+
+### Command sources
 
 ```yaml
 - name: quota-axi
@@ -103,41 +120,57 @@ A command source, in full:
   adopt: [skills, plugins]   # the default; name one to take only that half
 ```
 
-- **No shell.** The command line is split into words and run directly, so it does what it looks like it does, and a stray quote or `$HOME` means nothing. Pipes and redirects are therefore out. If you need them, put them in a script and call the script.
-- **It runs once.** `npx` re-downloads on every invocation and this script runs several times a day, so a command whose output is already in `.sources` is left alone. `-f` wipes `.sources`, which is how you run it again.
+- **No shell.** The line is split into words and run directly, so a stray quote or `$HOME` means nothing, and pipes and redirects do not work. Put those in a script and call the script.
+- **It runs inside `.sources/<name>`,** which is first made a git repository of its own, so an installer with a `--local` flag configures that directory rather than walking up into something else.
+- **It runs once.** A command whose directory already exists is left alone, because `npx` re-downloads on every run. `install --refetch` wipes `.sources`, which runs it again.
+- **What it wrote is installed like a clone.** Skills and bundles under `.claude/` or `.agents/` in that directory go into `skills/` and `plugins/`. `path` narrows that to one directory, and `adopt:` takes only skills or only plugins.
 
 > [!WARNING]
-> Do not pass a global flag. `npx skills add … -g` writes into `~/.claude/skills`, outside this repo, where nothing records where it came from, no filter narrows it, and tightening one never takes it back.
->
-> Dropping `-g` makes the same command write `.claude/skills/<name>` inside `.sources/<name>`, an ordinary source tree that everything below applies to. That is the whole trick.
+> Never pass a global flag. `npx skills add … -g` writes into `~/.claude/skills`, where nothing records where it came from, no filter narrows it, and tightening a filter never takes it back. Without `-g` the same command writes `.claude/skills/<name>` inside `.sources/<name>`, an ordinary source tree that everything in this document applies to.
+
+### Framework sources
+
+```yaml
+- name: firstmate
+  type: framework
+  install: git clone --depth 1 https://github.com/kunchenguid/firstmate firstmate
+```
+
+A framework is a command that installs more than skills or plugins: a whole agent distribution, a set of hooks, files across `~/.agents`. It runs the way a command source does (no shell, inside `.sources/<name>`, once until `--refetch`), but agent-sync adopts nothing from it and so prunes nothing either. `repo`, `path`, `adopt` and the filters are refused on a framework. agent-sync gives the fewest guarantees about this type: what the command does is between you and its author.
+
+[firstmate](https://github.com/kunchenguid/firstmate) has no installer: the clone is the distribution, and you start your agent from inside it (`~/.local/share/agent-sync/.sources/firstmate/firstmate`). It ships projects through [no-mistakes](https://github.com/kunchenguid/no-mistakes), which the example lists under `executables:`.
 
 ## Narrowing a source
 
-For a source that carries more than you want:
+| Key               | Effect                                                    |
+| :---------------- | :-------------------------------------------------------- |
+| `include_skills`  | Install only the skills whose name matches.               |
+| `exclude_skills`  | Install every skill except those whose name matches.      |
+| `include_plugins` | Install only the bundles whose name matches.              |
+| `exclude_plugins` | Install every bundle except those whose name matches.     |
+| `adopt`           | `[skills]`, `[plugins]` or both (`command`, `plugin`, `plugins`). |
 
-| Key               | Effect                                                                      |
-| ----------------- | --------------------------------------------------------------------------- |
-| `include_skills`  | Install only the skills whose name matches.                                 |
-| `exclude_skills`  | Install every skill except those whose name matches.                        |
-| `include_plugins` | Install only the plugin bundles whose name matches (`plugin` or `command`). |
-| `exclude_plugins` | Install every bundle except those whose name matches.                       |
-
-- **One or the other per kind**, never both on the same source. A source that both allows and denies is a question with no defensible answer, so the run stops.
-- **Matched against the installed name**, the `skills/<name>` or `plugins/<name>` you go looking for, not the path inside the source. A category tree is that repo's filing decision, not yours.
-- **Regular-expression syntax.** The slashes are optional and only make the value read as a regular expression. `/re/i` and the `m`/`x` flags work too.
-- **Anchor whole names** with `\A` and `\z`: a bare `tdd` also matches `tdd-helper`.
-- **Tightening a filter takes skills back.** The next run unlinks whatever it installed last time and no longer installs, so `skills/` converges on what this file says rather than accumulating.
-- **Neither pair reaches inside a bundle.** The skills pair governs the fan-out into `skills/`; the plugins pair governs which bundles get copied. A bundle stays whole because it is one unit with its own manifest, and half a plugin is not a smaller plugin.
-- On a one-bundle `type: plugin` source, `exclude_plugins` and `adopt: skills` say the same thing: take its skills and leave the bundle.
+- **Values are regular expressions.** The slashes are optional; `/re/i` and the `m` and `x` flags work. Anchor whole names with `\A` and `\z`, because a bare `tdd` also matches `tdd-helper`.
+- **Matched against the installed name**, the `skills/<name>` or `plugins/<name>` you would look for, not the path inside the source.
+- **Both keys of a pair may be set, and order decides.** Rules apply top to bottom, the last match wins, and a name nothing matches gets the opposite of the first rule. `include_plugins: /.*/` followed by `exclude_plugins: /\Aruby-lsp\z/` takes every bundle but that one.
+- **Neither pair reaches inside a bundle.** The skills pair decides which skills fan out into `skills/`; the plugins pair decides which bundles are copied. A bundle stays whole.
+- **Tightening a filter takes things back.** The next run removes what it installed last time and no longer installs, and the link step sweeps the dangling links out of `~/.claude/skills`. `skills/` converges on what the file says.
 
 ## Saying which agents a source is for
 
-| Key              | Effect                                               |
-| ---------------- | ---------------------------------------------------- |
-| `agents`         | Only for these agents.                               |
-| `exclude_agents` | For every agent in the `agents:` block except these. |
+| Key              | Effect                                                 |
+| :--------------- | :----------------------------------------------------- |
+| `agents`         | Only for these agents.                                 |
+| `exclude_agents` | For every agent in the `agents:` block except these.   |
 
-- **One or the other**, for the same reason as the filter pairs.
-- **Leaving both out means portable.** Most sources are, and portability is what this repo is for, so the vendor-locked source is the one that has to say so.
-- **Names are matched against the top-level `agents:` block.** A source that no agent there would read is skipped, and the run says so, rather than installing skills nothing on this machine can load.
-- **A skipped source is pruned**, the same as a tightened filter, since being for nobody here is a decision rather than a failure.
+- **One or the other**, never both on one source.
+- **Leaving both out means portable.** Most sources are, so the vendor-locked source is the one that has to say so.
+- **Names are matched against the `agents:` block.** A source no configured agent would read is skipped and reported, and what it installed before is removed, because being for nobody here is a decision.
+- **A source that could not be fetched keeps what it installed.** A network that was down is not an instruction to uninstall anything.
+
+## Checking what is installed
+
+```bash
+agent-sync install --dry-run        # what every step would do, touching nothing
+ls ~/.local/share/agent-sync/.sources   # one directory per source, at the commit installed
+```

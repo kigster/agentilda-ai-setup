@@ -7,8 +7,8 @@
 - `rake vendor:archive` builds the archive with `bundle install` (runtime group only) into a temp directory, then `tar --zstd`. It writes `vendor/deps.zstd`, which is git-ignored and built before every publish to rubygems; `rake build` depends on it.
 - On each run, `nsync` compares `vendor/deps.zstd` in the gem with `~/.local/share/agent-sync/vendor/bundle`. A missing folder, or an archive newer than the folder, means unpack first; a newer folder is used as it is.
 - The gem's floor is Ruby 4.0, which dry-cli-help and dry-cli-ui need.
-- Everything the gem installs lives under `resources/` and ships inside the gem: skills, plugins, commands, agents, `context/`, `config/AGENTS.md` and the configuration template.
-- The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/agent-sync`, then copied into `~/.agents`. `--root DIR` or `$AGENT_SYNC_ROOT` points it at a checkout for development.
+- Everything the gem installs lives under `resources/` and ships inside the gem: `skills/`, `context/`, `config/AGENTS.md`, `bin/` (`setup-worktree`, `create-branch-name`) and the configuration template and schema. The old `/plan-*` and `/create-pr*` slash commands are gone: openlanes ships its own skills.
+- The working tree (`.sources/`, `skills/`, `plugins/`) is built under `~/.local/share/agent-sync`, then copied into `~/.agents`. `AGENT_SYNC_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR` and `AGENT_SYNC_RESOURCES` move each directory, for development and for specs.
 - A Homebrew formula in <https://github.com/kigster/homebrew-tap> installs the same thing. It is added after the first rubygems release, because it needs a published sha256.
 - The version is a literal in `lib/agent/sync/version.rb`. The `VERSION` file goes away; `just version` reads the constant.
 
@@ -30,6 +30,11 @@
 - The link step skips only `config/` in `~/.agents`: `AGENTS.md` is linked by name, so linking the folder would show it to Claude twice.
 - Every path comes from one `Paths` value built from the environment (`AGENT_SYNC_ROOT`, `AGENTS_DIR`, `CLAUDE_DIR`, `AGENT_SYNC_RESOURCES`), so nothing below the CLI reads `ENV` or `Dir.home`.
 - `pr-review-labels`, `setup-worktree` and `create-branch-name` stay standalone, ship in the gem, and `install` copies them to `~/.agents/bin`. `pr-review-labels` stays stdlib-only and runs on Ruby 2.6.
+
+## Configuration
+
+- Source types: `skills`, `plugin`, `plugins` clone a repository; `command` runs `install:` and adopts the skills and bundles it wrote; `framework` runs `install:` the same way and adopts nothing, because a framework installs more than skills or plugins, wherever it likes. Filters, `path` and `adopt` are refused on a framework.
+- `agents:` and `executables:` entries carry an `update:` line that `install` and `refresh` never run.
 
 ## Code conventions (`ruby-conventions` skill)
 

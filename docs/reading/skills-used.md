@@ -7,9 +7,7 @@ invocations, then counting by name.
 > [!NOTE]
 > This is usage data from **this machine only** — whatever session history
 > happens to still be on disk. It undercounts: it doesn't see skills invoked
-> from other machines, sessions already rotated out of local history, or use
-> through a slash command in `src/commands/` (those back `openlanes`
-> directly and aren't `Skill` tool calls at all).
+> from other machines or sessions already rotated out of local history.
 
 | Count | Skill | Source |
 | ----: | :---- | :----- |
@@ -19,7 +17,7 @@ invocations, then counting by name.
 | 4 | `grilling` | this repo — `skills/grilling` |
 | 4 | `resolving-merge-conflicts` | this repo — `skills/resolving-merge-conflicts` |
 | 3 | `github:create-pull-request` | plugin `github` |
-| 2 | `create-plan` | **`resources/skills/create-plan`** |
+| 2 | `create-plan` | this repo, since removed (it drove `tilda`) |
 | 2 | `frontend:clerk-cli` | plugin `frontend` |
 | 2 | `resend` | this repo — `skills/resend` |
 | 1 | `artifact-design` | this repo — `skills/artifact-design` |
@@ -32,9 +30,9 @@ invocations, then counting by name.
 | 1 | `postgres-schema` | **`resources/skills/postgres-schema`** |
 | 1 | `stripe:stripe-best-practices` | plugin `stripe` |
 
-18 distinct skills invoked at least once. Both `skills-mine/` skills
-(`create-plan`, `postgres-schema`) show real use — small sample, but neither
-is dead weight.
+18 distinct skills invoked at least once. Both skills written here at the time
+(`create-plan`, `postgres-schema`) showed real use. `create-plan` has since
+been removed with the rest of the `tilda` tooling.
 
 Everything else currently sitting in `skills/` (well over a hundred entries,
 mostly SEO/marketing/product-design skills) shows **zero** invocations in
