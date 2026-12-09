@@ -9,30 +9,34 @@ Gem::Specification.new do |spec|
   spec.email = ["kigster@gmail.com"]
 
   spec.summary = "Keep a development laptop/machine's coding agents, skills and plugins and tools in sync with your configuration file."
-  spec.description = "agent-sync installs `install-sources`, which reads configuration.yml and clones, " \
-                     "filters and links the skills, plugins, coding agents and executables it lists; " \
-                     "`agent-sync-config`, which moves that configuration under $HOME and validates each " \
-                     "edit; and `pr-review-labels`, which applies the emoji-review verdict labels to a " \
-                     "GitHub pull request."
+  spec.description = "agent-sync (also nsync) reads one configuration file and installs the coding " \
+                     "agents, executables, skills, plugins and commands it lists into ~/.agents, then " \
+                     "links them into ~/.claude. It also ships pr-review-labels, which applies the " \
+                     "emoji-review verdict labels to a GitHub pull request."
 
   spec.homepage = "https://github.com/kigster/agent-sync"
   spec.license = "MIT"
-  spec.required_ruby_version = ">= 3.2"
+  spec.required_ruby_version = ">= 4.0"
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  # Only what the executables need at run time: the library, the executables,
-  # and the configuration template and
-  # schema install-sources seeds and checks against.
+  # Only what runs or gets installed: the library, the executables, and
+  # resources/, which holds everything copied into ~/.agents.
   spec.files = IO.popen(%w[git ls-files -z], chdir: __dir__, err: IO::NULL) do |ls|
     ls.readlines("\x0", chomp: true).select do |f|
-      f.start_with?("lib/", "exe/") ||
-        %w[README.md LICENSE.txt configuration.example.yml configuration.schema.json].include?(f)
+      f.start_with?("lib/", "exe/", "resources/") || %w[README.md LICENSE.txt CHANGELOG.md].include?(f)
     end
   end
   spec.bindir = "exe"
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
+
+  spec.add_dependency "dry-cli", "~> 1.4"
+  spec.add_dependency "dry-cli-autocomplete", "~> 0.6"
+  spec.add_dependency "dry-cli-help", "~> 0.6"
+  spec.add_dependency "dry-cli-ui", "~> 0.7"
+  spec.add_dependency "json_schemer", "~> 2.5"
+  spec.add_dependency "zeitwerk", "~> 2.8"
 end

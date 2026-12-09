@@ -28,6 +28,8 @@ vendor/bundle/
 /configuration.yml
 
 install.log
+log/*
+skills-lock.json
 
 /.pi
 /.qwen
@@ -37,5 +39,6 @@ install.log
 /.grok
 /.hermes
 /.kiro
+/.claude
 
-skills-lock.json
+/.yardoc/

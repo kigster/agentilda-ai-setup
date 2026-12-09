@@ -3,12 +3,12 @@
 require "open3"
 require "tmpdir"
 
-# `bin/setup-worktree` is a standalone shell executable, so it is tested the way
+# `resources/bin/setup-worktree` is a standalone shell executable, so it is tested the way
 # it is used: against throwaway git repositories with a real `git worktree add`
 # behind them. The behaviour under test is entirely about the filesystem, and a
 # mock of git would only prove that the mock agrees with itself.
-RSpec.describe "bin/setup-worktree" do
-  let(:script) { File.expand_path("../bin/setup-worktree", __dir__) }
+RSpec.describe "resources/bin/setup-worktree" do
+  let(:script) { File.expand_path("../resources/bin/setup-worktree", __dir__) }
   let(:root) { Dir.mktmpdir("setup-worktree") }
   let(:main) { File.join(root, "main") }
   let(:tree) { File.join(root, "tree") }

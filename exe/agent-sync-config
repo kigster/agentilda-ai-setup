@@ -1,8 +1,0 @@
-#!/usr/bin/env ruby
-# frozen_string_literal: true
-
-# agent-sync-config: give this machine a configuration under $HOME, then edit
-# it. Standard library only, like install-sources. `--help` for usage.
-require_relative "../lib/agent/sync"
-
-Agent::Sync::Config.start(ARGV)

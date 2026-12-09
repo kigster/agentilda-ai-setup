@@ -10,17 +10,12 @@ version := `ruby -r ./lib/agent/sync/version -e 'print Agent::Sync::VERSION'`
 # the shell code that is meant to be eval'd.
 rbenv := 'eval "$(rbenv init - bash 2>/dev/null || true)"; '
 
-# The openlanes gem used to live in workflow/ and now comes from rubygems, so
-# what is left here, lib/, exe/ and spec/, is linted and tested from the root
-# against the one Gemfile. CircleCI runs the same two commands.
+# lib/, exe/ and spec/ are linted and tested from the root against the one
+# Gemfile. CI runs the same two commands.
 #
 # Linted with RuboCop on relaxed.ruby.style plus rubocop-rake and
 # rubocop-rspec; see .rubocop.yml.
 bundle := rbenv + 'BUNDLE_GEMFILE=Gemfile bundle exec '
-
-# The installed gem, not a checkout. bin/setup puts it there with
-# `gem install openlanes`, and `just install-gems` does the same by hand.
-tilda := rbenv + 'openlanes'
 
 [no-exit-message]
 recipes:
@@ -31,23 +26,18 @@ recipes:
 version:
     @echo {{ version }}
 
-# Setup local repository for your specific needs before running install
+# Seed ~/.local/config/openlanes-configuration.yml, then open it in $EDITOR
 init:
-    #!/usr/bin/env bash
-    [[ -f configuration.yml ]] || cp configuration.example.yml configuration.yml
-    echo -e "\n\e[1;34mINFO: This folder contains a git-ignored file configuration.yml."
-    echo -e "You should carefully review this file and understand it's capabilities"
-    echo -e "before simply running the installer (eg \e[0;32mbin/install --help\e[0m)"
-    echo
-    echo -e "\e[0;33mPress any key to enter the editor and edit your configuration....\e[0m"
-    read -n 1 -s -r -p ""
+    {{ rbenv }} exe/agent-sync config install
+    {{ rbenv }} exe/agent-sync config edit
 
-    ${EDITOR:-vim} configuration.yml
-      
-
-# Copy this checkout into ~/.agents, then link ~/.agents into ~/.claude
+# Install what the configuration lists into ~/.agents, then link it into ~/.claude
 install *args:
-    bin/install {{ args }}
+    {{ rbenv }} exe/agent-sync install {{ args }}
+
+# Pull every source and update ~/.agents; runs no installers
+refresh *args:
+    {{ rbenv }} exe/agent-sync refresh {{ args }}
 
 # Install gems this repo depends on
 install-gems:
@@ -58,17 +48,9 @@ bundle:
     {{ rbenv }} bundle --version >/dev/null 2>&1 || gem install bundler
     {{ rbenv }} bundle install
 
-# The linking step on its own. `just install` runs it for you
-setup:
-    bin/setup
-
-# Show what `just install` would copy and link, without touching anything
+# Show what `just install` would assemble, copy and link, touching nothing
 doctor:
-    bin/install --dry-run
-
-# Repoint symlinks that aim somewhere else (never touches real files)
-relink:
-    bin/setup --force
+    {{ rbenv }} exe/agent-sync install --dry-run
 
 build: install
 
@@ -105,58 +87,6 @@ clean:
 # Run all lefthook pre-commit hooks
 lefthook:
     {{ bundle }} lefthook run pre-commit --all-files
-
-# ---------------------------------------------------------------- openlanes
-
-# Create the next numbered plan folder: `just spec-create tax rule dsl`
-spec-create *words:
-    {{ tilda }} create {{ words }}
-
-# Create a retroactive plan in the gap after NNN: `just spec-retro 002 schedule k1`
-spec-retro after *words:
-    {{ tilda }} create --after {{ after }} {{ words }}
-
-# The status table: every plan, its state, and its pull requests
-spec-status *args:
-    {{ tilda }} list-plans {{ args }}
-
-# Write .plans/INDEX.md — every plan, its goal, PRs and documents
-spec-index *args:
-    {{ tilda }} index {{ args }}
-
-# Show which folder emojis disagree with their contents
-resync-dirs-check:
-    {{ tilda }} resync dirs
-
-# Rename folders so their emoji matches their contents
-resync-dirs:
-    {{ tilda }} resync dirs --commit
-
-# Show which pull request titles are missing an [NNN.MM] prefix
-resync-prs-check:
-    {{ tilda }} resync prs
-
-# Add the missing [NNN.MM] prefixes to pull request titles
-resync-prs:
-    {{ tilda }} resync prs --commit
-
-# Show what would be created in Linear: `just linear-check TAX`
-linear-check prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} {{ args }}
-
-# Create the Linear projects and issues: `just linear-import TAX`
-linear-import prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} --commit {{ args }}
-
-# Emit the same import as JSON, for the Linear MCP transport
-linear-json prefix *args:
-    {{ tilda }} linear import --prefix {{ prefix }} --format json {{ args }}
-
-# Regenerate context/feature-building/openlanes.md from the state machine
-docs:
-    mkdir -p context/feature-building
-    {{ tilda }} docs --output context/feature-building/openlanes.md
-    mdformat --wrap no context/feature-building/openlanes.md
 
 # Tag v{{ version }}, publish the GH release, & refresh the Homebrew tap.
 release:

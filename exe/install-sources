@@ -1,9 +1,0 @@
-#!/usr/bin/env ruby
-# frozen_string_literal: true
-
-# install-sources: pull external skills and plugins into the checkout.
-# Loads nothing but the standard library and this gem, so it runs before
-# `bundle install` ever has. `--help` lists the commands.
-require_relative "../lib/agent/sync"
-
-Agent::Sync::InstallSources.start(ARGV)
