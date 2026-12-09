@@ -12,7 +12,9 @@ module Agent
                     "plugins and commands, from one configuration file."
         epilogue "https://github.com/kigster/agent-sync"
 
-        columns = IO.console&.winsize&.last || 80
+        # A pseudo-terminal can report 0 columns; fall back to 80 then.
+        columns = IO.console&.winsize&.last.to_i
+        columns = 80 if columns < 40
         width [columns - 6, 120].min
         exit_code_without_arguments 0
 
