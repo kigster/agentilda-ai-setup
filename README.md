@@ -34,7 +34,10 @@ agent-sync install              # do it
 | :---------------------------------- | :----------------------------------------------------------------------------------------------------------- |
 | `agent-sync install`                | Install the agents and executables, assemble skills and plugins, copy into `~/.agents`, link into `~/.claude` |
 | `agent-sync refresh`                | Pull every source, update the skills and plugins in `~/.agents`, relink. Runs no installers                  |
-| `agent-sync config install`         | Copy the example configuration to `~/.local/config/openlanes-configuration.yml`                              |
+| `agent-sync list`                   | Show every source, how it is narrowed, and what it installed                                                 |
+| `agent-sync agents [VERB] [NAME…]`  | `list` (default) what is here, `install` what is missing, or `update` with each entry's `update:` line       |
+| `agent-sync executables [VERB] […]` | The same, for the `executables:` block                                                                       |
+| `agent-sync config install`         | Copy the example configuration to `~/.local/config/openlanes-configuration.yml`, with its JSON schema        |
 | `agent-sync config edit`            | Open the configuration in `$EDITOR`, then validate it                                                        |
 | `agent-sync config validate [FILE]` | Check the configuration (or FILE) against the JSON schema                                                    |
 | `agent-sync examples`               | Print the example configuration                                                                              |
@@ -48,6 +51,16 @@ For shell completion, add one line to your shell's startup file:
 ```bash
 eval "$(agent-sync completion zsh)"    # ~/.zshrc, after compinit
 eval "$(agent-sync completion bash)"   # ~/.bashrc
+```
+
+### Agents and executables
+
+```bash
+agent-sync agents                     # which agents are here, and how to install the rest
+agent-sync agents install claude      # install one that is missing
+agent-sync agents install --reinstall # run the installers even for agents already here
+agent-sync agents update              # run every agent's update: line
+agent-sync executables update bt -n   # what bt's update: line would run
 ```
 
 ### `install` flags

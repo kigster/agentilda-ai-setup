@@ -14,7 +14,7 @@ The first of these that exists is the configuration:
 1. `~/.local/share/agent-sync/configuration.yml`, which a first `install` seeds from the example when neither home file exists. It then stops, so you can read the file before anything is installed.
 
 ```bash
-agent-sync config install              # copy the example to ~/.local/config/openlanes-configuration.yml
+agent-sync config install              # copy the example, and its JSON schema, to ~/.local/config/
 agent-sync config install --overwrite  # start over; the old file is backed up to a temp directory first
 agent-sync config edit                 # open it in $EDITOR, then validate what you saved
 agent-sync config validate             # check the file in use against configuration.schema.json
@@ -79,7 +79,7 @@ executables:
 | `name`      | yes      | What it is called. Sources name agents in `agents:` / `exclude_agents:` by this.                                                          |
 | `installer` | yes      | The vendor's own install line, copied from their install page. It runs through a shell, because a `curl … \| sh` needs one.               |
 | `exists`    | no       | How to tell it is already installed. Any command line, through a shell; exit 0 means installed and the installer is skipped. Without it, the check is whether something named `name` is on `PATH`. |
-| `update`    | no       | How to bring it up to date. `install` and `refresh` never run it.                                                                         |
+| `update`    | no       | How to bring it up to date. Only `agent-sync agents update` (or `executables update`) runs it.                                                                         |
 
 Write `exists:` for a binary named differently from its entry, one that lives outside `PATH`, or one where being on `PATH` is not the same as being set up.
 
@@ -171,6 +171,8 @@ A framework is a command that installs more than skills or plugins: a whole agen
 ## Checking what is installed
 
 ```bash
+agent-sync list                     # every source, its filters, and what it installed
+agent-sync agents                   # which agents are here, and the install line for the rest
+agent-sync executables              # the same, for executables
 agent-sync install --dry-run        # what every step would do, touching nothing
-ls ~/.local/share/agent-sync/.sources   # one directory per source, at the commit installed
 ```
