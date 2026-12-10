@@ -60,12 +60,12 @@ flowchart LR
 
 - **`exe/agent-sync`** puts `lib/` on the load path (no Bundler, so a Gemfile in the user's directory cannot change which gems load) and calls `Agent::Sync::Launcher.new(ARGV).execute!`.
 - **`Launcher`** runs the dry-cli registry with injected streams, points `$stdin` at its own input for the run, maps `Agent::Sync::Error` subclasses to exit codes, and exits only through `kernel.exit`.
-- **`CLI`** (`lib/agent/sync/cli.rb`, commands under `cli/`): `install`, `refresh`, `examples`, `config install|edit|validate`, `version`, `completion`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `-v` and the `paths` and `reporter` helpers.
+- **`CLI`** (`lib/agent/sync/cli.rb`, commands under `cli/`): `install`, `refresh`, `list`, `agents`, `executables`, `examples`, `config install|edit|validate`, `version`, `completion`. `agents` and `executables` share `CLI::Tools`. A command parses flags and calls library objects; it holds no logic of its own. Every command inherits `CLI::Command`, which adds `-v` and the `paths` and `reporter` helpers.
 - **`Sources`** (`sources.rb`, `sources/`): reads and validates the configuration, installs agents and executables, clones or runs each source into `~/.local/share/agent-sync/.sources`, and builds `skills/` and `plugins/` there. The former `install-sources` script.
 - **`Copier`** (`copier.rb`, `copier/`): copies `resources/config/AGENTS.md`, `resources/context`, the assembled `skills/` and `plugins/`, and `resources/bin/*` plus `exe/pr-review-labels` into `~/.agents`, resolving every symlink.
 - **`Linker`** (`linker.rb`, `linker/`): links `~/.agents` into `~/.claude`, prunes dangling links, and installs the `openlanes` and `agent-lock` gems unless told not to.
 - **`Paths`**: every directory, resolved once from `ENV` and `Dir.home`. Nothing else in `lib/` reads `ENV` or `Dir.home`.
-- **`Reporter`**: progress lines on STDERR. STDOUT carries only deliverables (`examples`, `version`, `completion`).
+- **`Reporter`**: progress lines on STDERR. STDOUT carries only deliverables (`list`, `examples`, `version`, `completion`).
 - **Errors**: nothing in `lib/` calls `exit`. Raise an `Agent::Sync::Error` subclass; its `exit_code` is the status (64 usage, 65 `~/.agents` is a symlink, 66 nothing to link, 70 skills not built, 78 configuration, 130 interrupted).
 
 Zeitwerk loads `lib/agent/sync/**`, so a file's path must match its constant, and a file defines one constant. `lib/agent-sync.rb` exists only so `require "agent-sync"` works.

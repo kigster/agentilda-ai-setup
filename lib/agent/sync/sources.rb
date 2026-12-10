@@ -64,11 +64,12 @@ module Agent
       # @raise [ConfigError]
       def refresh(dry_run: false) = install(dry_run:, executables: false)
 
-      # @return [String, nil] what is configured and what is installed, or nil
-      #   when a first run stopped after seeding
-      # @raise [ConfigError]
+      # Reads only: unlike {#install}, it never seeds a missing configuration.
+      #
+      # @return [String] what is configured and what is installed
+      # @raise [ConfigError] when there is no configuration, or it is invalid
       def list
-        return nil unless file.ready?
+        existing!("to list")
 
         work = resolved
         Listing.new(reporter:, runner:, staging: work.staging)
@@ -82,14 +83,14 @@ module Agent
       # @return [Configuration] the configuration, read and found valid
       # @raise [ConfigError] when there is no configuration, or it is invalid
       def check
-        raise ConfigError, "no configuration to check (#{paths.config_candidates.map { file.label(it) }.join(", ")})" unless file.path
-
+        existing!("to check")
         file.load.tap { reporter.ok("#{file.label} is valid") }
       end
 
       # The `agents` and `executables` verbs: the same reconciliation a bare
       # install does, narrowed to the names asked for, and reporting only
-      # unless the verb says otherwise.
+      # unless the verb says otherwise. Never seeds a missing configuration:
+      # a report or a dry run must leave the disk as it found it.
       #
       # @param kind [String] "agents" or "executables"
       # @param verb [String, nil] nil reports, "install" installs what is missing, "update" runs `update:` lines
@@ -99,20 +100,23 @@ module Agent
       # @param executables [Boolean] false refuses any verb, since every verb runs an installer
       # @return [void]
       # @raise [UsageError] for a kind or verb nothing implements
-      # @raise [ConfigError] for a name the block does not list, or a verb --no-executables forbids
+      # @raise [ConfigError] for a name the block does not list, a verb --no-executables forbids,
+      #   or no configuration at all
+      # @raise [InstallerFailed] when any selected installer or update exited nonzero
       def tools(kind, verb = nil, names = [], dry_run: false, force: false, executables: true)
         raise UsageError, "unknown block #{kind.inspect}, expected #{Vocabulary::TOOL_KINDS.join(" or ")}" unless Vocabulary::TOOL_KINDS.include?(kind)
         raise UsageError, "unknown verb #{verb.inspect}, expected #{Vocabulary::TOOL_VERBS.join(" or ")}" unless verb.nil? || Vocabulary::TOOL_VERBS.include?(verb)
         # Refused before the block is even read, so whether it is empty cannot
         # change the answer.
         raise ConfigError, "#{file.label}: `#{kind} #{verb}` runs installers, which --no-executables forbids" if verb && !executables
-        return unless file.ready?
 
+        existing!
         selected = narrow(kind, file.load.tools(kind), names)
         return if selected.nil?
 
         toolbox = Toolbox.new(reporter:, runner:, dry_run:, force:)
         verb == "update" ? toolbox.update(kind, selected) : toolbox.reconcile(kind, selected, installing: verb == "install")
+        raise InstallerFailed, "#{kind}: #{toolbox.failures.join(", ")} failed" if toolbox.failures.any?
       end
 
       private
@@ -128,6 +132,19 @@ module Agent
 
       # @return [ConfigurationFile]
       attr_reader :file
+
+      # Only `install` and `refresh` seed a first configuration; everything
+      # else refuses, naming the files it looked for.
+      #
+      # @param purpose [String, nil] appended to "no configuration"
+      # @return [void]
+      # @raise [ConfigError] when no candidate file exists
+      def existing!(purpose = nil)
+        return file.ready? if file.path
+
+        looked = paths.config_candidates.map { file.label(it) }.join(", ")
+        raise ConfigError, "no configuration#{" #{purpose}" if purpose} (#{looked}); run `agent-sync config install` first"
+      end
 
       # The manifest records absolute paths, and the work directory is often
       # reachable by more than one of them (a symlinked home, macOS's /var).

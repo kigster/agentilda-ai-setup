@@ -72,7 +72,12 @@ RSpec.describe Agent::Sync::Sources do
 
       before { write_yaml(paths.example_config, "sources" => []) }
 
-      it("seeds one and lists nothing") { expect(sources.list).to be_nil }
+      it { expect { sources.list }.to raise_error(Agent::Sync::ConfigError, /no configuration to list/) }
+
+      it "seeds nothing" do
+        expect { sources.list }.to raise_error(Agent::Sync::ConfigError)
+        expect(File).not_to exist(local_config)
+      end
     end
   end
 end
