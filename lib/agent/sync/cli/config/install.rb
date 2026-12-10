@@ -10,8 +10,13 @@ module Agent
         # Seeds the machine's configuration under $HOME from the template. A
         # file there outlives any one checkout or gem version, which is why
         # the configuration lives there rather than beside the code.
+        #
+        # The JSON schema goes beside it on every run, even when the
+        # configuration is already in place: the file's first line points
+        # editors at `./configuration.schema.json`, and the schema belongs to
+        # the installed gem, so a newer gem brings a newer schema.
         class Install < Command
-          desc "Copy configuration.example.yml to ~/.local/config/openlanes-configuration.yml"
+          desc "Copy configuration.example.yml to ~/.local/config/openlanes-configuration.yml, with its JSON schema"
 
           option :overwrite, type: :boolean, default: false,
                              desc: "Replace an existing configuration, backing it up to a temp directory first"
@@ -24,6 +29,7 @@ module Agent
           # @return [void]
           def call(overwrite:, dry_run:, **)
             target = paths.home_config
+            copy_schema(File.dirname(target), dry_run:)
             return reporter.ok("#{tilde(target)} is already in place") if File.file?(target) && !overwrite
             return reporter.note("would copy #{paths.example_config} to #{tilde(target)}") if dry_run
 
@@ -35,6 +41,18 @@ module Agent
           end
 
           private
+
+          # @param dir [String] where the configuration lives
+          # @param dry_run [Boolean]
+          # @return [void]
+          def copy_schema(dir, dry_run:)
+            schema = File.join(dir, File.basename(paths.config_schema))
+            return reporter.note("would copy #{File.basename(schema)} to #{tilde(dir)}") if dry_run
+
+            FileUtils.mkdir_p(dir)
+            FileUtils.cp(paths.config_schema, schema)
+            reporter.ok("copied #{File.basename(schema)} to #{tilde(dir)}")
+          end
 
           # @param target [String] the file about to be replaced
           # @return [void]

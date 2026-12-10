@@ -8,6 +8,7 @@ RSpec.describe Agent::Sync::CLI::Config, type: :aruba do
   let(:home) { expand_path("home") }
   let(:target) { File.join(home, ".local", "config", "openlanes-configuration.yml") }
   let(:example) { File.read(Agent::Sync::Paths.default(home:).example_config) }
+  let(:schema) { File.join(File.dirname(target), "configuration.schema.json") }
 
   before do
     FileUtils.mkdir_p(home)
@@ -22,12 +23,14 @@ RSpec.describe Agent::Sync::CLI::Config, type: :aruba do
 
     it { is_expected.to have_exit_status(0) }
     it { expect(File.read(target)).to eq(example) }
+    it { expect(File.read(schema)).to eq(File.read(Agent::Sync::Paths.default(home:).config_schema)) }
 
     describe "when run with --dry-run" do
       let(:flags) { "--dry-run" }
 
-      it { is_expected.to have_output(/would copy/) }
+      it { is_expected.to have_output(/would copy configuration.schema.json/) }
       it { expect(File).not_to exist(target) }
+      it { expect(File).not_to exist(schema) }
     end
   end
 
@@ -42,6 +45,7 @@ RSpec.describe Agent::Sync::CLI::Config, type: :aruba do
 
     it { is_expected.to have_output(/already in place/) }
     it { expect(File.read(target)).to eq("agents: []\n") }
+    it("still refreshes the schema") { expect(File).to exist(schema) }
 
     describe "when run with --overwrite" do
       let(:flags) { "--overwrite" }
