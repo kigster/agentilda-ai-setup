@@ -12,6 +12,9 @@ module Agent
         # @return [void]
         def self.inherited(subclass)
           super
+          # A grandchild inherits its parent's options, -v included.
+          return if subclass.options.any? { it.name == :verbose }
+
           subclass.option :verbose, type: :boolean, default: false, aliases: ["-v"],
                                     desc: "Print the full backtrace on failure"
         end

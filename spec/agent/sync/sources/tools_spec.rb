@@ -170,7 +170,7 @@ RSpec.describe Agent::Sync::Sources, "#tools" do
 
       before { sources.tools("agents", "install", force: true) }
 
-      it("installs anyway") { expect(output).to include("(--force, reinstalling)").and include("installer exited 3") }
+      it("installs anyway") { expect(output).to include("(reinstalling)").and include("installer exited 3") }
     end
   end
 
@@ -182,7 +182,7 @@ RSpec.describe Agent::Sync::Sources, "#tools" do
     describe "reported" do
       before { sources.tools("executables") }
 
-      it { expect(output).to include("not installed").and include("`executables install definitely-not-a-binary` runs: exit 3") }
+      it { expect(output).to include("not installed").and include("`agent-sync executables install definitely-not-a-binary` runs: exit 3") }
     end
 
     describe "installed" do

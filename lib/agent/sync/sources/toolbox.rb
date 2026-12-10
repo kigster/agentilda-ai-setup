@@ -88,10 +88,10 @@ module Agent
 
           state = here ? "already installed" : "not installed"
           return reporter.note("#{tool.name} #{state}, and no installer: to run") unless tool.installer
-          return reporter.note("#{tool.name} #{state} — `#{kind} install #{tool.name}` runs: #{tool.installer}") unless installing
+          return reporter.note("#{tool.name} #{state} — `agent-sync #{kind} install #{tool.name}` runs: #{tool.installer}") unless installing
           return reporter.note("#{tool.name} would run: #{tool.installer}") if dry_run
 
-          again = force && here ? reporter.paint(" (--force, reinstalling)", 33) : ""
+          again = force && here ? reporter.paint(" (reinstalling)", 33) : ""
           reporter.say("  #{reporter.paint("·", 2)} #{tool.name}#{again}: #{tool.installer}")
           status = runner.shell(tool.installer)
           status.success? ? reporter.ok("#{tool.name} installed") : reporter.bad("#{tool.name}: installer exited #{status.exitstatus}")
@@ -104,7 +104,7 @@ module Agent
           return reporter.note("#{tool.name}: no update: to run") unless tool.update
           # Updating something that is not here is installing it, which is the
           # other verb's job and says so.
-          return reporter.note("#{tool.name} not installed — `#{kind} install #{tool.name}` first") unless tool.installed?(runner)
+          return reporter.note("#{tool.name} not installed — `agent-sync #{kind} install #{tool.name}` first") unless tool.installed?(runner)
           return reporter.note("#{tool.name} would run: #{tool.update}") if dry_run
 
           reporter.say("  #{reporter.paint("·", 2)} #{tool.name}: #{tool.update}")
