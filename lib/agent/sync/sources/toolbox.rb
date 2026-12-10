@@ -15,7 +15,11 @@ module Agent
           @runner = runner
           @dry_run = dry_run
           @force = force
+          @failures = []
         end
+
+        # @return [Array<String>] the entries whose installer or update exited nonzero, in order
+        attr_reader :failures
 
         # What a bare install does before it looks at a single source: bring
         # the binaries up first, agents then executables, because a source's
@@ -94,7 +98,10 @@ module Agent
           again = force && here ? reporter.paint(" (reinstalling)", 33) : ""
           reporter.say("  #{reporter.paint("·", 2)} #{tool.name}#{again}: #{tool.installer}")
           status = runner.shell(tool.installer)
-          status.success? ? reporter.ok("#{tool.name} installed") : reporter.bad("#{tool.name}: installer exited #{status.exitstatus}")
+          return reporter.ok("#{tool.name} installed") if status.success?
+
+          failures << tool.name
+          reporter.bad("#{tool.name}: installer exited #{status.exitstatus}")
         end
 
         # @param kind [String]
@@ -109,7 +116,10 @@ module Agent
 
           reporter.say("  #{reporter.paint("·", 2)} #{tool.name}: #{tool.update}")
           status = runner.shell(tool.update)
-          status.success? ? reporter.ok("#{tool.name} updated") : reporter.bad("#{tool.name}: update exited #{status.exitstatus}")
+          return reporter.ok("#{tool.name} updated") if status.success?
+
+          failures << tool.name
+          reporter.bad("#{tool.name}: update exited #{status.exitstatus}")
         end
       end
     end

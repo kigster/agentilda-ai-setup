@@ -25,7 +25,7 @@ RSpec.describe Agent::Sync::CLI::Tools, type: :aruba do
 
   before do
     FileUtils.mkdir_p(File.join(home, ".local", "config"))
-    File.write(File.join(home, ".local", "config", "openlanes-configuration.yml"), configuration)
+    File.write(File.join(home, ".local", "config", "openlanes-configuration.yml"), configuration) if configuration
     { "HOME" => home, "AGENT_SYNC_ROOT" => expand_path("work") }.each { |name, value| set_environment_variable(name, value) }
     run_command_and_stop("agent-sync #{arguments}", fail_on_error: false)
   end
@@ -80,6 +80,22 @@ RSpec.describe Agent::Sync::CLI::Tools, type: :aruba do
     it { is_expected.to have_exit_status(0) }
     it { expect(File).to exist(File.join(home, "fake-tool")) }
     it { expect(File).not_to exist(marker) }
+  end
+
+  describe "agents install, when the installer fails" do
+    let(:arguments) { "agents install" }
+    let(:configuration) { super().sub(%(installer: touch "#{marker}"), "installer: exit 3") }
+
+    it { is_expected.to have_exit_status(1) }
+    it { is_expected.to have_output(/agents: fake-agent failed/) }
+  end
+
+  describe "with no configuration" do
+    let(:configuration) { nil }
+    let(:arguments) { "agents install -n" }
+
+    it { is_expected.to have_exit_status(78) }
+    it { expect(File).not_to exist(expand_path("work/configuration.yml")) }
   end
 
   describe "a name the block does not list" do

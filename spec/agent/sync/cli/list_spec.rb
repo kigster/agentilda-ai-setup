@@ -10,7 +10,7 @@ RSpec.describe Agent::Sync::CLI::List, type: :aruba do
 
   before do
     FileUtils.mkdir_p(File.join(home, ".local", "config"))
-    File.write(File.join(home, ".local", "config", "openlanes-configuration.yml"), configuration)
+    File.write(File.join(home, ".local", "config", "openlanes-configuration.yml"), configuration) if configuration
     { "HOME" => home, "AGENT_SYNC_ROOT" => expand_path("work") }.each { |name, value| set_environment_variable(name, value) }
     run_command_and_stop("agent-sync list", fail_on_error: false)
   end
@@ -22,8 +22,8 @@ RSpec.describe Agent::Sync::CLI::List, type: :aruba do
   describe "when no configuration exists yet" do
     let(:configuration) { nil }
 
-    before { FileUtils.rm_f(File.join(home, ".local", "config", "openlanes-configuration.yml")) }
-
-    it { is_expected.to have_exit_status(0) }
+    it { is_expected.to have_exit_status(78) }
+    it { is_expected.to have_output(/agent-sync config install/) }
+    it { expect(File).not_to exist(expand_path("work/configuration.yml")) }
   end
 end

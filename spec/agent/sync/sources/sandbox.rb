@@ -43,6 +43,16 @@ RSpec.shared_context "with a sources sandbox" do
   # @return [String] everything reported, and everything installers printed, so far
   def output = File.read(log.path)
 
+  # Runs a call expected to end in InstallerFailed, so an example can read
+  # what it reported on the way.
+  #
+  # @return [void]
+  def despite_failures
+    yield
+  rescue Agent::Sync::Sources::InstallerFailed
+    nil
+  end
+
   # @return [Array<String>] what is linked into skills/
   def installed_skills = children(paths.skills)
 

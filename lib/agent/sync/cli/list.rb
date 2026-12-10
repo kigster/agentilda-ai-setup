@@ -10,8 +10,7 @@ module Agent
 
         # @return [void]
         def call(**)
-          text = Sources.new(paths:, reporter:).list
-          out.puts(text) if text
+          out.puts(Sources.new(paths:, reporter:).list)
         end
       end
     end
