@@ -8,8 +8,8 @@ module Agent
 
       Dry::CLI::Help.configure do
         title "agent-sync"
-        description "Create and manage this machine's agentic environment: coding agents, skills, " \
-                    "plugins and commands, from one configuration file."
+        description "Create and manage this machine's agentic environment: coding agents, executables, " \
+                    "skills and plugins, from one configuration file."
         epilogue "https://github.com/kigster/agent-sync"
 
         # A pseudo-terminal can report 0 columns; fall back to 80 then.
@@ -29,6 +29,9 @@ module Agent
 
       register "install", Install
       register "refresh", Refresh
+      register "list", List
+      register "agents", Agents
+      register "executables", Executables
       register "examples", Examples
       register "config" do |config|
         config.register "install", Config::Install
